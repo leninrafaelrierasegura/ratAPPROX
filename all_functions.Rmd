@@ -2087,10 +2087,12 @@ rather than individual entries of `A` and `Q`.
 The three functions below retain the earlier `Updated` functions and add
 an `UpdatedSpdePrecision` suffix. Load the local MetricGraph checkout with
 its extended `spde_precision()` before creating the graph, and initialize
-`graph$PtV` as usual. These versions obtain the entire scaled raw precision
-from `MetricGraph::spde_precision()` and apply the cached constraint bases
-outside it. `BC = 0` gives the same alpha-one and alpha-two raw matrices
-as the earlier direct calls with `BC = 3000`.
+`graph$PtV` as usual. These versions obtain the scaled component precision
+list from `MetricGraph::spde_precision()` for fractional alpha, explicitly
+assemble it with `Matrix::bdiag()`, and apply the cached constraint bases
+outside it. Integer alpha retains its single raw matrix. `BC = 0` gives
+the same alpha-one and alpha-two raw matrices as the earlier direct calls
+with `BC = 3000`.
 
 For fractional alpha below one, the joint transformation starts with an
 identity block for the vertex white-noise component. Above one, its first
@@ -2125,6 +2127,7 @@ getsCovarianceMatrixForRationalApproximationForAlphaBetweenZeroAndOneUpdatedSpde
     kappa = kappa, tau = tau, alpha = alpha, graph = graph,
     BC = 0, build = TRUE, m = m,
     type_rational_approx = type_rational_approx, type_interp = type_interp)
+  if (alpha %% 1 != 0) Qraw <- Matrix::bdiag(Qraw)
 
   if (alpha == 1) {
     Q <- Qraw
@@ -2170,6 +2173,7 @@ getsCovarianceMatrixForRationalApproximationForAlphaBetweenOneAndTwoUpdatedSpdeP
     kappa = kappa, tau = tau, alpha = alpha, graph = graph,
     BC = 0, build = TRUE, m = m,
     type_rational_approx = type_rational_approx, type_interp = type_interp)
+  if (alpha %% 1 != 0) Qraw <- Matrix::bdiag(Qraw)
 
   if (is.null(graph$constraints)) graph$build_constraints()
   constraints <- graph$constraints
@@ -2218,6 +2222,7 @@ getsCovarianceMatrixForRationalApproximationForAlphaBetweenTwoAndThreeUpdatedSpd
     kappa = kappa, tau = tau, alpha = alpha, graph = graph,
     BC = 0, build = TRUE, m = m,
     type_rational_approx = type_rational_approx, type_interp = type_interp)
+  if (alpha %% 1 != 0) Qraw <- Matrix::bdiag(Qraw)
 
   if (is.null(graph$constraints)) graph$build_constraints()
   constraints <- graph$constraints
@@ -2247,6 +2252,186 @@ not recompute rational coefficients or variance scaling, and leave `C` and
 `CoB` unchanged. Call them explicitly; the existing `rat_covariance()`
 dispatcher is retained as it is.
 
+### Versions using the fractional constraint templates
+
+The three additional functions below have the suffix
+`UpdatedSpdePrecisionTemplates`. They retain the signatures and return modes
+of the preceding `UpdatedSpdePrecision` functions, which remain unchanged.
+Load the local MetricGraph checkout with fractional `build_constraints()`
+support before creating the graph.
+
+For noninteger alpha, these versions read `alpha01`, `alpha12`, or `alpha23`
+from `graph$constraints`. They use `Tc_joint$Tc1` and `A$A1` once, and repeat
+`Tc_joint$Tc2` and `A$A2` exactly `m` times. MetricGraph stores only the two
+templates; the joint matrices are assembled here to match the component
+ordering returned by `spde_precision()`. Each function builds its specific
+cache entry only when that entry is absent or has been invalidated, even
+when other entries already exist. Integer alpha 1 retains the vertex-level
+precision and private observation selector; alpha 2 and 3 use their
+individual integer constraint setups.
+
+The same construction handles connected and disconnected `metric_graph`
+objects. For fractional alpha, `spde_precision()` returns `list(Q0, ..., Qm)`,
+where each matrix covers the entire graph in its original coordinate order.
+The wrappers assemble these rational components with `Matrix::bdiag(Qraw)`;
+the corresponding `Tc_joint` and `A` use constraint templates from that same
+full graph. Consequently, disconnected graphs need no splitting, component
+reordering, or additional coordinate permutation. The reduced precision is
+still `Tc_joint %*% Qraw %*% t(Tc_joint)`. Correlations between distinct
+connected pieces are zero, with the output following the full graph's
+observation/vertex selection order.
+
+These wrappers require `metric_graph`, rather than the deprecated
+`graph_components` class. Only that deprecated class has the nested
+`Qi$Gj` precision output. Calling `get_components()` separately would produce
+individual graph objects in decreasing total edge-length order; recombining
+results from those objects would require aligning their coordinates with the
+original graph. That separate workflow is not used by these wrappers.
+
+Call these new functions explicitly. The existing `rat_covariance()`
+dispatcher below is unchanged and still calls the earlier versions. No
+rational coefficients or variance scales are recomputed here, and the
+legacy `C` and `CoB` objects are not modified.
+
+```{r}
+getsCovarianceMatrixForRationalApproximationForAlphaBetweenZeroAndOneUpdatedSpdePrecisionTemplates <- function(
+    graph,
+    kappa,
+    tau,
+    alpha,
+    m,
+    type_rational_approx = "chebfun",
+    type_interp = "spline",
+    build_cov) {
+
+  if (!inherits(graph, "metric_graph")) {
+    stop("graph must be a metric_graph object")
+  }
+  if (!is.numeric(alpha) || is.complex(alpha) || length(alpha) != 1L ||
+      !is.finite(alpha) || alpha <= 0.5 || alpha > 1) {
+    stop("alpha must be in (0.5, 1]")
+  }
+  if (!is.logical(build_cov) || length(build_cov) != 1L || is.na(build_cov)) {
+    stop("build_cov must be TRUE or FALSE")
+  }
+
+  Qraw <- MetricGraph::spde_precision(
+    kappa = kappa, tau = tau, alpha = alpha, graph = graph,
+    BC = 0, build = TRUE, m = m,
+    type_rational_approx = type_rational_approx, type_interp = type_interp)
+  if (alpha %% 1 != 0) Qraw <- Matrix::bdiag(Qraw)
+
+  if (alpha == 1) {
+    Q <- Qraw
+    A <- graph$.__enclos_env__$private$A()
+  } else {
+    if (is.null(graph$constraints$alpha01)) graph$build_constraints(alpha = alpha)
+    setup <- graph$constraints$alpha01
+    Tc_joint <- Matrix::bdiag(c(
+      list(setup$Tc_joint$Tc1), rep(list(setup$Tc_joint$Tc2), m)))
+    A <- cbind(setup$A$A1, do.call(cbind, rep(list(setup$A$A2), m)))
+    Q <- Tc_joint %*% Qraw %*% t(Tc_joint)
+  }
+
+  if (build_cov) return(A %*% solve(Q, t(A)))
+  return(list(A = A, Q = Q))
+}
+```
+
+```{r}
+getsCovarianceMatrixForRationalApproximationForAlphaBetweenOneAndTwoUpdatedSpdePrecisionTemplates <- function(
+    graph,
+    kappa,
+    tau,
+    alpha,
+    m,
+    type_rational_approx = "chebfun",
+    type_interp = "spline",
+    build_cov) {
+
+  if (!inherits(graph, "metric_graph")) {
+    stop("graph must be a metric_graph object")
+  }
+  if (!is.numeric(alpha) || is.complex(alpha) || length(alpha) != 1L ||
+      !is.finite(alpha) || alpha <= 1 || alpha > 2) {
+    stop("alpha must be in (1, 2]")
+  }
+  if (!is.logical(build_cov) || length(build_cov) != 1L || is.na(build_cov)) {
+    stop("build_cov must be TRUE or FALSE")
+  }
+
+  Qraw <- MetricGraph::spde_precision(
+    kappa = kappa, tau = tau, alpha = alpha, graph = graph,
+    BC = 0, build = TRUE, m = m,
+    type_rational_approx = type_rational_approx, type_interp = type_interp)
+  if (alpha %% 1 != 0) Qraw <- Matrix::bdiag(Qraw)
+
+  if (alpha == 2) {
+    if (is.null(graph$constraints$alpha2)) graph$build_constraints(alpha = 2)
+    setup <- graph$constraints$alpha2
+    Tc_joint <- setup$Tc
+    A <- setup$A
+  } else {
+    if (is.null(graph$constraints$alpha12)) graph$build_constraints(alpha = alpha)
+    setup <- graph$constraints$alpha12
+    Tc_joint <- Matrix::bdiag(c(
+      list(setup$Tc_joint$Tc1), rep(list(setup$Tc_joint$Tc2), m)))
+    A <- cbind(setup$A$A1, do.call(cbind, rep(list(setup$A$A2), m)))
+  }
+  Q <- Tc_joint %*% Qraw %*% t(Tc_joint)
+
+  if (build_cov) return(A %*% solve(Q, t(A)))
+  return(list(A = A, Q = Q))
+}
+```
+
+```{r}
+getsCovarianceMatrixForRationalApproximationForAlphaBetweenTwoAndThreeUpdatedSpdePrecisionTemplates <- function(
+    graph,
+    kappa,
+    tau,
+    alpha,
+    m,
+    type_rational_approx = "chebfun",
+    type_interp = "spline",
+    build_cov) {
+
+  if (!inherits(graph, "metric_graph")) {
+    stop("graph must be a metric_graph object")
+  }
+  if (!is.numeric(alpha) || is.complex(alpha) || length(alpha) != 1L ||
+      !is.finite(alpha) || alpha <= 2 || alpha > 3) {
+    stop("alpha must be in (2, 3]")
+  }
+  if (!is.logical(build_cov) || length(build_cov) != 1L || is.na(build_cov)) {
+    stop("build_cov must be TRUE or FALSE")
+  }
+
+  Qraw <- MetricGraph::spde_precision(
+    kappa = kappa, tau = tau, alpha = alpha, graph = graph,
+    BC = 0, build = TRUE, m = m,
+    type_rational_approx = type_rational_approx, type_interp = type_interp)
+  if (alpha %% 1 != 0) Qraw <- Matrix::bdiag(Qraw)
+
+  if (alpha == 3) {
+    if (is.null(graph$constraints$alpha3)) graph$build_constraints(alpha = 3)
+    setup <- graph$constraints$alpha3
+    Tc_joint <- setup$Tc
+    A <- setup$A
+  } else {
+    if (is.null(graph$constraints$alpha23)) graph$build_constraints(alpha = alpha)
+    setup <- graph$constraints$alpha23
+    Tc_joint <- Matrix::bdiag(c(
+      list(setup$Tc_joint$Tc1), rep(list(setup$Tc_joint$Tc2), m)))
+    A <- cbind(setup$A$A1, do.call(cbind, rep(list(setup$A$A2), m)))
+  }
+  Q <- Tc_joint %*% Qraw %*% t(Tc_joint)
+
+  if (build_cov) return(A %*% solve(Q, t(A)))
+  return(list(A = A, Q = Q))
+}
+```
+
 ```{r}
 rat_covariance <- function(graph, 
                            kappa, 
@@ -2263,7 +2448,8 @@ rat_covariance <- function(graph,
     # gets_cov_mat_rat_approx_alpha_0_to_1
     # getsCovarianceMatrixForRationalApproximationForAlphaBetweenZeroAndOne
     # getsCovarianceMatrixForRationalApproximationForAlphaBetweenZeroAndOneUpdated
-    return(getsCovarianceMatrixForRationalApproximationForAlphaBetweenZeroAndOneUpdatedSpdePrecision(
+    # getsCovarianceMatrixForRationalApproximationForAlphaBetweenZeroAndOneUpdatedSpdePrecision
+    return(getsCovarianceMatrixForRationalApproximationForAlphaBetweenZeroAndOneUpdatedSpdePrecisionTemplates(
       graph = graph,
       kappa = kappa,
       tau = tau,
@@ -2277,7 +2463,8 @@ rat_covariance <- function(graph,
     # gets_cov_mat_rat_approx_alpha_1_to_2
     # getsCovarianceMatrixForRationalApproximationForAlphaBetweenOneAndTwo
     # getsCovarianceMatrixForRationalApproximationForAlphaBetweenOneAndTwoUpdated
-    return(getsCovarianceMatrixForRationalApproximationForAlphaBetweenOneAndTwoUpdatedSpdePrecision(
+    # getsCovarianceMatrixForRationalApproximationForAlphaBetweenOneAndTwoUpdatedSpdePrecision
+    return(getsCovarianceMatrixForRationalApproximationForAlphaBetweenOneAndTwoUpdatedSpdePrecisionTemplates(
       graph = graph,
       kappa = kappa,
       tau = tau,
@@ -2290,7 +2477,8 @@ rat_covariance <- function(graph,
   else if(alpha > 2 && alpha <= 3){
     # getsCovarianceMatrixForRationalApproximationForAlphaBetweenTwoAndThree
     # getsCovarianceMatrixForRationalApproximationForAlphaBetweenTwoAndThreeUpdated
-    return(getsCovarianceMatrixForRationalApproximationForAlphaBetweenTwoAndThreeUpdatedSpdePrecision(
+    # getsCovarianceMatrixForRationalApproximationForAlphaBetweenTwoAndThreeUpdatedSpdePrecision
+    return(getsCovarianceMatrixForRationalApproximationForAlphaBetweenTwoAndThreeUpdatedSpdePrecisionTemplates(
       graph = graph,
       kappa = kappa,
       tau = tau,
