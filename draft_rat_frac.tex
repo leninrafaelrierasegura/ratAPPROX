@@ -1,0 +1,731 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,amsmath,amssymb,amsthm,mathtools}
+\usepackage[margin=28mm]{geometry}
+\usepackage{booktabs,array,microtype,enumitem,xurl}
+\usepackage[colorlinks=true,allcolors=blue]{hyperref}
+\numberwithin{equation}{section}
+\newtheorem{Theorem}{Theorem}[section]
+\newtheorem{Proposition}[Theorem]{Proposition}
+\newtheorem{Corollary}[Theorem]{Corollary}
+\newtheorem{Lemma}[Theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{Definition}[Theorem]{Definition}
+\newtheorem{Remark}[Theorem]{Remark}
+\newcommand{\mv}[1]{\boldsymbol{\mathrm{#1}}}
+\newcommand{\R}{\mathbb R}
+\newcommand{\pN}{\mathsf N}
+\newcommand{\pE}{\mathsf E}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\eig}{\varphi}
+\newcommand{\Ac}{\mathcal U}
+\newcommand{\md}{\,\mathrm d}
+\newcommand{\floor}[1]{\left\lfloor #1\right\rfloor}
+\newcommand{\ceil}[1]{\left\lceil #1\right\rceil}
+\newcommand{\draftnote}[1]{\par\smallskip\noindent\textbf{Draft note.} #1\par\smallskip}
+\title{An exponentially convergent Markov approximation of\\ Gaussian Whittle--Mat\'ern fields on metric graphs}
+\author{Working manuscript}
+\date{23 November 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+Gaussian Whittle--Mat\'ern fields on compact metric graphs are defined as solutions to fractional-order stochastic differential equations. For integer smoothness, their Markov properties allow exact evaluation of finite-dimensional distributions and efficient likelihood-based inference. We extend this construction to noninteger smoothness through rational approximation of the covariance operator. The approximation is a sum of independent Whittle--Mat\'ern and shifted Whittle--Mat\'ern fields. Using their bridge and conditional representations, we obtain the distribution of the approximating field at the graph vertices in terms of sparse precision matrices and linear constraints. A change of basis gives the counterpart of Corollary~3 of Bolin, Simas and Wallin, and permits Gaussian likelihood evaluation and prediction using the same framework as their integer-order construction. The covariance error is root-exponentially small in the rational order for noninteger smoothness greater than one. The range between one half and one requires separate treatment because the constant rational term represents generalized white noise. We compare the method with finite elements combined with rational approximation and specify numerical comparisons on intervals, tadpole graphs, and likelihood-based estimation problems.
+\end{abstract}
+\noindent\textbf{Keywords:} metric graphs; Gaussian processes; rational approximation; Gaussian Markov random fields; likelihood inference.
+
+\section{Introduction}
+Whittle--Mat\'ern fields are Gaussian random fields defined through stochastic partial differential equations. On a compact metric graph $\Gamma$, the model is
+\begin{equation}\label{eq:spde_graph}
+ (\kappa^2-\Delta_\Gamma)^{\alpha/2}(\tau u)=\mathcal W,
+ \qquad \kappa,\tau>0,\quad\alpha>\tfrac12,
+\end{equation}
+where $\Delta_\Gamma$ is the Kirchhoff Laplacian and $\mathcal W$ is Gaussian white noise. The parameter $\alpha$ controls regularity, while $\kappa$ and $\tau$ govern correlation range and marginal variance. The construction accommodates general compact metric graphs, including loops and multiple edges, and permits differentiable processes when the smoothness is sufficiently large~\cite{graphfields}.
+
+Bolin, Simas and Wallin~\cite{statinf} derive finite-dimensional distributions and exact sparse inference for integer $\alpha$. Their construction represents the graph field by independent boundaryless edge processes conditioned on vertex constraints. Corollary~3 gives a sparse representation after a change of basis, and Section~5.2 uses this representation for likelihood evaluation. For noninteger $\alpha$, the field is not generally Markov, so these calculations cannot be applied directly.
+
+Bolin, Mehandiratta and Simas~\cite{ratinterval} approximate Mat\'ern processes on intervals by rational approximation of their spectral densities. The approximation decomposes into independent components with finite-order Markov properties. The same decomposition can be formulated for the graph covariance operator. We use it here to combine the interval approximation with the conditional graph representation. The structure and endpoint notation follow the supplied manuscript \texttt{graph-rational.tex}, while the normalized covariance decomposition and stationary kernels follow the corrected calculations in \texttt{derivation.tex}.
+
+The numerical distinction from FEM plus rational approximation is that the proposed construction evaluates the finite-dimensional distributions of each Markov component on the graph directly. It does not first approximate the graph field in a finite element space. The FEM approach in~\cite{femmanuscript} also gives sparse latent representations and likelihood calculations, but includes a spatial discretization error as well as a rational approximation error. Our comparison concerns the common constant-coefficient model; the FEM manuscript additionally develops nonstationary fields.
+
+Section~\ref{sec:construction} reviews graph fields and notation. Section~\ref{rationalapprox} gives the rational approximation and shifted covariance functions. Section~\ref{construct} develops bridge and conditional representations. Section~\ref{distribution} derives vertex distributions, the sparse counterpart of Corollary~3, likelihood evaluation, prediction, and the FEM comparison. Section~\ref{numerics} specifies numerical studies. Proofs and supporting arguments follow in four appendices, in the order used by \texttt{graph-rational.tex}.
+
+\draftnote{Numerical experiments have not been performed for this draft. Proof details still requiring verification are identified in the appendices. The corrected calculations in \texttt{derivation.tex} determine the component operators, SPDE scales, and covariance normalizations throughout.}
+
+\section{Whittle--Mat\'ern fields on compact metric graphs}\label{sec:construction}
+A compact metric graph $\Gamma$ consists of finitely many vertices $\mathcal V$ and edges $\mathcal E$. Each edge $e$ is identified with $[0,\ell_e]$, with endpoints $\underline e$ and $\bar e$. A location has a coordinate representation $s=(e,t)$. At a vertex, sums run over incident edge ends, so a loop is counted twice. We assume that $\Gamma$ is connected and all edge lengths are positive.
+
+The space $L_2(\Gamma)$ is the direct sum of the edge spaces, with
+\[
+ \langle f,g\rangle_{L_2(\Gamma)}
+ =\sum_{e\in\mathcal E}\int_0^{\ell_e}f_e(t)g_e(t)\md t.
+\]
+The Kirchhoff Laplacian acts as the second derivative on each edge. Its domain consists of edgewise $H^2$ functions that are continuous at every vertex and satisfy
+\begin{equation}\label{eq:Kirchhoff}
+ \sum_{e\in\mathcal E_v}\partial_e f(v)=0,
+ \qquad v\in\mathcal V,
+\end{equation}
+where $\partial_e$ is the derivative directed from the vertex into the edge. Thus $\partial_e=\partial_t$ at $t=0$ and $\partial_e=-\partial_t$ at $t=\ell_e$.
+
+Define
+\begin{equation}\label{eq:Loperator}
+ L=\kappa^2-\Delta_\Gamma.
+\end{equation}
+This operator is self-adjoint, strictly positive, and has a discrete spectrum. Write $\{\lambda_j,\eig_j\}_{j\geq1}$ for its eigenvalues and orthonormal eigenfunctions, including the constant eigenfunction. Weyl asymptotics give $\lambda_j\asymp j^2$. Fractional powers are defined spectrally, and
+\begin{equation}
+ \dot H_L^s=D(L^{s/2}),\qquad
+ \|f\|_{\dot H_L^s}^2=\sum_{j\geq1}\lambda_j^s
+ |\langle f,\eig_j\rangle|^2.
+\end{equation}
+For integer $s$, these spaces are edgewise Sobolev spaces with continuity of even derivatives and Kirchhoff matching of odd derivatives through order $s-1$.
+
+White noise satisfies $\pE[\mathcal W(f)\mathcal W(g)]=\langle f,g\rangle$. The solution of~\eqref{eq:spde_graph} has covariance operator
+\begin{equation}\label{cov_operator}
+ \mathcal C=\tau^{-2}L^{-\alpha},
+\end{equation}
+and covariance function
+\begin{equation}\label{rhoseries}
+ \varrho^\alpha(s,s')=\tau^{-2}\sum_{j\geq1}
+ \lambda_j^{-\alpha}\eig_j(s)\eig_j(s').
+\end{equation}
+The condition $\alpha>1/2$ makes the covariance trace class. The graph-field theory gives continuous modifications and strict positive definiteness at distinct locations~\cite{graphfields,statinf}.
+
+Throughout the paper we use the symmetric Fourier pair from the current derivation:
+\begin{align}\label{eq:this_is_THE_Fourier_conv_used}
+ \overline f(\omega)&=\mathfrak F[r](\omega)
+ =\frac1{\sqrt{2\pi}}\int_\R e^{-i\omega h}r(h)\md h,\\
+ r(h)&=\mathfrak F^{-1}[\overline f](h)
+ =\frac1{\sqrt{2\pi}}\int_\R e^{i\omega h}\overline f(\omega)\md\omega.
+ \nonumber
+\end{align}
+On $\R$, the model has spectral density
+\begin{equation}\label{eq:spectral_density}
+ \overline f(\omega)=\frac1{\tau^2\sqrt{2\pi}}
+ (\kappa^2+\omega^2)^{-\alpha}
+ =A\sigma^2(\kappa^2+\omega^2)^{-\alpha},
+ \quad A=\frac{\sqrt2\,\Gamma(\alpha)\kappa^{2\alpha-1}}
+ {\Gamma(\alpha-1/2)}.
+\end{equation}
+Writing $\nu=\alpha-1/2$, define the Mat\'ern covariance using the parametrization in the current derivation:
+\begin{equation}\label{eq:matern_cov}
+ \varrho(h;\kappa,\nu,\sigma)=\frac{\sigma^2}{2^{\nu-1}\Gamma(\nu)}
+ (\kappa|h|)^\nu K_\nu(\kappa|h|),\qquad
+ \sigma^2=\frac{\Gamma(\nu)}
+ {\tau^2\Gamma(\nu+1/2)\sqrt{4\pi}\kappa^{2\nu}}.
+\end{equation}
+The final argument of $\varrho$ is a standard deviation. This real-line variance is not generally the marginal variance at every graph location.
+
+\section{Exponentially convergent rational approximation}\label{rationalapprox}
+\subsection{Covariance approximation and convergence}
+Following the updated derivation, normalize the graph operator as
+\begin{equation}\label{eq:Boperator}
+ B=\kappa^{-2}L,\qquad
+ \mathcal C=\kappa^{-2\alpha}\tau^{-2}B^{-\alpha}.
+\end{equation}
+The spectrum of $B$ lies in $[1,\infty)$. For noninteger $\alpha$, let
+\begin{equation}\label{eq:rat_approx}
+ x^{\{\alpha\}}\approx r_m(x)=\frac{p_m(x)}{q_m(x)},\quad 0\leq x\leq1,
+ \qquad R_m(x)=r_m(x^{-1})=\frac{P_m(x)}{Q_m(x)},
+\end{equation}
+where $\{\alpha\}=\alpha-\floor\alpha$ and $p_m/q_m$ is the best uniform rational approximation. The reversed polynomials $P_m,Q_m$ are those used in the interval paper~\cite{ratinterval}. Define
+\begin{equation}\label{cov_operator_appro2}
+ \mathcal C_{m,\alpha}=\kappa^{-2\alpha}\tau^{-2}
+ B^{-\floor\alpha}P_m(B)Q_m(B)^{-1}.
+\end{equation}
+Its covariance kernel, when it is an ordinary field covariance, is
+\begin{equation}\label{eq:ratkernel}
+ \varrho_m^\alpha(s,s')=\kappa^{-2\alpha}\tau^{-2}
+ \sum_{j\geq1}\left(\frac{\lambda_j}{\kappa^2}\right)^{-\floor\alpha}
+ r_m\!\left(\frac{\kappa^2}{\lambda_j}\right)
+ \eig_j(s)\eig_j(s').
+\end{equation}
+At integer $\alpha$, use the single exact covariance $\tau^{-2}L^{-\alpha}$ and omit the rational residue components. The integer branch does not use a fractional-part approximation.
+
+\begin{Theorem}\label{ra_bound}
+For noninteger $\alpha>1$ and fixed $\kappa,\tau,\Gamma$,
+\begin{equation}\label{total_error_bound}
+ \|\varrho_m^\alpha-\varrho^\alpha\|_{L_2(\Gamma\times\Gamma)}
+ \lesssim e^{-2\pi\sqrt{\{\alpha\}m}}.
+\end{equation}
+At integer $\alpha\geq1$, the approximation error is zero.
+\end{Theorem}
+The proof is in Appendix~\ref{rationalappendix}. The rate is root-exponential in $m$. In the kernel norm, the double integral includes every ordered pair of edges. There is no mesh-width term because the rational approximation is applied to the continuum covariance operator.
+
+\subsection{Independent components and shifted fields}
+The positive partial-fraction decomposition from~\cite{ratinterval} is
+\begin{equation}\label{eq:partial_frac_dec}
+ \frac{P_m(x)}{Q_m(x)}=\frac{p_m(x^{-1})}{q_m(x^{-1})}
+ =k+\sum_{i=1}^m\frac{r_i}{x-p_i},
+ \qquad k,r_i>0,\quad p_i<0.
+\end{equation}
+The coefficients $k,r_i,p_i$ refer throughout to the normalized operator $B$, exactly as in \texttt{derivation.tex}. Hence
+\begin{align}\label{cov_operator_sum_form2}
+ \mathcal C_{m,\alpha}
+ &=\kappa^{-2\alpha}\tau^{-2}kB^{-\floor\alpha}
+ +\sum_{i=1}^m\kappa^{-2\alpha}\tau^{-2}r_i
+ B^{-\floor\alpha}(B-p_iI)^{-1}\\
+ &=\mathcal C_0+\sum_{i=1}^m\mathcal C_i.
+ \nonumber
+\end{align}
+In terms of the original operator $L$, the same components are
+\begin{align}\label{eq:componentcovariances}
+ \mathcal C_0&=\kappa^{-2(\alpha-\floor\alpha)}
+ \tau^{-2}kL^{-\floor\alpha},\\
+ \mathcal C_i&=\kappa^{-2(\alpha-\floor\alpha-1)}
+ \tau^{-2}r_iL^{-\floor\alpha}(L-\kappa^2p_iI)^{-1},
+ \qquad i=1,\ldots,m.
+ \nonumber
+\end{align}
+For $\alpha>1$, all terms are trace-class covariance operators, and
+\begin{equation}\label{approxsol}
+ u_{approx}=u_0+u_1+\cdots+u_m,\qquad
+ u_i\sim\pN(0,\mathcal C_i),
+\end{equation}
+with mutually independent components. With independent white noises, their SPDEs are
+\begin{align}\label{spdesu0um}
+ L^{\floor\alpha/2}
+ (\tau k^{-1/2}\kappa^{\alpha-\floor\alpha}u_0)&=\mathcal W_0,\\
+ [L^{\floor\alpha}(L-\kappa^2p_iI)]^{1/2}
+ (\tau r_i^{-1/2}\kappa^{\alpha-\floor\alpha-1}u_i)&=\mathcal W_i.
+ \nonumber
+\end{align}
+\begin{Definition}\label{shifted_def}
+A shifted Whittle--Mat\'ern field with normalized shift $p<0$ and coefficient $r>0$ is the solution of
+\begin{equation}\label{shiftednew}
+ [L^{\floor\alpha}(L-\kappa^2pI)]^{1/2}
+ (\tau r^{-1/2}\kappa^{\alpha-\floor\alpha-1}u)=\mathcal W.
+\end{equation}
+\end{Definition}
+The component $u_0$ is an integer-order Whittle--Mat\'ern field with the scale in~\eqref{spdesu0um}. Each shifted component has a derivative state of dimension $\floor\alpha+1$. Appendix~\ref{markovsection} gives their Markov properties. This decomposition supplies the connection between the interval paper's rational approximation and the graph paper's sparse component representations; the scalar sum need not itself have a local precision.
+
+\subsection{Stationary component covariance functions}
+Following the current derivation, put
+\begin{equation}\label{eq:calpha}
+ c_a=\frac{\Gamma(a)}{\Gamma(a-1/2)}.
+\end{equation}
+The real-line component spectra corresponding to~\eqref{eq:componentcovariances} are
+\begin{align}\label{eq:component_spectra}
+ f_0(\omega)&=\frac{A\sigma^2\kappa^{-2\alpha}k}
+ {(1+\kappa^{-2}\omega^2)^{\floor\alpha}},\\
+ f_i(\omega)&=\frac{A\sigma^2\kappa^{-2\alpha}r_i}
+ {(1+\kappa^{-2}\omega^2)^{\floor\alpha}
+ (1+\kappa^{-2}\omega^2-p_i)},\quad i=1,\ldots,m.
+ \nonumber
+\end{align}
+Their inverse transforms use~\eqref{eq:this_is_THE_Fourier_conv_used}.
+\begin{Proposition}\label{shiftedcov}
+For noninteger $\alpha>1$, the base component has stationary covariance
+\begin{equation}\label{eq:rho0_corrected}
+ \varrho_0(h)=k\sigma^2\varrho\!\left(h;\kappa,
+ \floor\alpha-\tfrac12,\sqrt{\frac{c_\alpha}{c_{\floor\alpha}}}\right).
+\end{equation}
+The shifted component covariance, retaining the graph manuscript's notation, is
+\begin{align}\label{shiftedmatern}
+ \rho_{p,r,\floor\alpha}(h)
+ ={}&\frac{r\sigma^2}{p^{\floor\alpha}}
+ \varrho\!\left(h;\kappa\sqrt{1-p},\tfrac12,
+ \sqrt{\frac{c_\alpha\sqrt\pi}{\sqrt{1-p}}}\right)\\
+ &-\sum_{j=1}^{\floor\alpha}\frac{r\sigma^2}{p^{\floor\alpha+1-j}}
+ \varrho\!\left(h;\kappa,j-\tfrac12,\sqrt{\frac{c_\alpha}{c_j}}\right).
+ \nonumber
+\end{align}
+In particular $\varrho_i(h)=\rho_{p_i,r_i,\floor\alpha}(h)$ and
+$\varrho_m^\alpha(h)=\varrho_0(h)+\sum_{i=1}^m\varrho_i(h)$ on the real line.
+\end{Proposition}
+These are the component formulas derived in \texttt{derivation.tex}, consistent with Proposition~5 of~\cite{ratinterval}. The square roots occur because the last argument of $\varrho$ is a standard deviation. The signed terms in~\eqref{shiftedmatern} are one covariance, not independent component fields. Graph components use these stationary kernels in the boundaryless construction, rather than applying them to graph distances. Appendix~\ref{rationalappendix} supplies the partial-fraction and inverse-transform calculation.
+
+\subsection{The range \texorpdfstring{$1/2<\alpha<1$}{one half less than alpha less than one}}
+When $\floor\alpha=0$, the constant term in~\eqref{cov_operator_sum_form2} is $\kappa^{-2\alpha}k\tau^{-2}I$. As explained in the updated derivation~\cite{localderivation}, it is a generalized white-noise covariance, not the covariance of a pointwise process. Thus the finite-dimensional point-observation construction below cannot simply include $u_0$ in this range. In particular, $\kappa^{-2\alpha}k\tau^{-2}I$ must not be replaced by an ordinary vertex nugget without explicitly changing the model.
+
+Under the symmetric Fourier pair its real-line kernel is explicitly
+\begin{equation}\label{eq:white_noise_corrected}
+ \varrho_0(h)=\frac{k}{\tau^2\kappa^{2\alpha}}\delta_0(h),
+\end{equation}
+as obtained in the updated derivation.
+
+The reference manuscript treats this regime through weaker norms and through a quadrature approximation. Retaining its notation, the smoothed rational error satisfies, for $s>1/2$,
+\begin{equation}\label{eq:weakerror}
+ \|L^{-s}(\mathcal C-\mathcal C_{m,\alpha})\|_{\mathcal L_2(L_2(\Gamma))}
+ \lesssim e^{-2\pi\sqrt{\alpha m}}.
+\end{equation}
+This does not give a pointwise covariance bound. The quadrature alternative already considered in \texttt{graph-rational.tex} is
+\begin{equation}\label{quadapprox}
+ \mathcal C_{k,\alpha}=
+ \frac{\tau^{-2}k\sin(\pi\alpha)}\pi
+ \sum_{\ell=-M}^{N}e^{(1-\alpha)k\ell}
+ (e^{k\ell}I+L)^{-1},\qquad \tfrac12<\alpha<1.
+\end{equation}
+Here $k$ is the quadrature step size, used only in this formula and distinct from the constant in~\eqref{eq:partial_frac_dec}. Every summand is a positive resolvent covariance. These components can use the order-one graph representation from~\cite{statinf}. The truncation and quadrature error must be assessed before comparing their pointwise likelihood with that of the target field. The main rational finite-dimensional statements below concern noninteger $\alpha>1$ and the exact integer cases.
+
+\section{Conditional representation}\label{construct}
+We follow the edge, bridge, and boundaryless representations in \texttt{graph-rational.tex}. For a shifted field, define
+\begin{equation}\label{eq:utilde_proc}
+ \mv u(t)=[u(t),u'(t),\ldots,u^{(\floor\alpha)}(t)]^\top.
+\end{equation}
+Its stationary matrix-valued covariance is
+\begin{equation}\label{eq:R_matrix_edge_repr}
+ \mv r_{\alpha,p,r}(t_1,t_2)=
+ \left[\partial_{t_1}^{i-1}\partial_{t_2}^{j-1}
+ \rho_{p,r,\floor\alpha}(t_1-t_2)\right]_{i,j=1}^{\floor\alpha+1}.
+\end{equation}
+We write $\mv r_1(t_1,t_2)$ for the first row. The order of derivatives agrees with the order of the two state vectors in the covariance.
+
+\subsection{Shifted Whittle--Mat\'ern bridges}
+For an edge $[0,\ell_e]$, let
+\begin{equation}
+ B^\alpha u_e=[\mv u_e(0)^\top,\mv u_e(\ell_e)^\top]^\top.
+\end{equation}
+\begin{Definition}\label{def:WMB}
+The shifted Whittle--Mat\'ern bridge $u_{B,\ell_e,\alpha,p,r}$ is the stationary shifted process restricted to $[0,\ell_e]$ and conditioned on $B^\alpha u_e=0$.
+\end{Definition}
+Define the row vector
+\begin{equation}\label{eq:edge_repr_Solution}
+ \mv S_e(t)=
+ \begin{bmatrix}\mv r_1(t,0)&\mv r_1(t,\ell_e)\end{bmatrix}
+ \begin{bmatrix}
+ \mv r_{\alpha,p,r}(0,0)&\mv r_{\alpha,p,r}(0,\ell_e)\\
+ \mv r_{\alpha,p,r}(\ell_e,0)&\mv r_{\alpha,p,r}(\ell_e,\ell_e)
+ \end{bmatrix}^{-1}.
+\end{equation}
+Gaussian conditioning gives the bridge covariance
+\begin{align}\label{eq:cov_func_whittle_matern_bridge}
+ r_{B,\ell_e,p,r}(t_1,t_2)
+ ={}&\rho_{p,r,\floor\alpha}(t_1-t_2)\\
+ &-\mv S_e(t_1)
+ \begin{bmatrix}\mv r_1(t_2,0)^\top\\
+ \mv r_1(t_2,\ell_e)^\top\end{bmatrix}.
+ \nonumber
+\end{align}
+The bridge and its derivatives through order $\floor\alpha$ vanish at the two endpoints in the mean-square sense.
+
+\subsection{Edge and bridge representations}
+\begin{Theorem}\label{thm:ReprTheoremEdge_Refined}
+For a shifted Whittle--Mat\'ern field on $\Gamma$, its restriction to an edge has the representation
+\begin{equation}\label{eq:edgerepresentation}
+ u_e(t)=\mv S_e(t)B^\alpha u_e+u_{B,\ell_e,\alpha,p,r}(t),
+ \qquad 0\leq t\leq\ell_e,
+\end{equation}
+where the bridge is independent of the endpoint state. The bridges on different edges are mutually independent given the graph endpoint states, and may be taken independent of those states.
+\end{Theorem}
+Let $\mv U$ stack the endpoint derivative states of the graph field:
+\begin{equation}\label{eq:dens_u2}
+ \mv U=[\mv u(\underline e_1)^\top,\mv u(\bar e_1)^\top,
+ \ldots,\mv u(\underline e_{|\mathcal E|})^\top,
+ \mv u(\bar e_{|\mathcal E|})^\top]^\top.
+\end{equation}
+If $\mv D_e\mv U=B^\alpha u_e$, Theorem~\ref{thm:ReprTheoremEdge_Refined} gives
+\begin{equation}\label{eq:bridge_representation}
+ u(s)=u_\Gamma(s)+\sum_{e\in\mathcal E}\widetilde u_{B,\ell_e,\alpha,p,r}(s),
+ \qquad u_\Gamma(s)=\sum_{e\in\mathcal E}\mv S_e(s)\mv D_e\mv U.
+\end{equation}
+Edge functions are extended by zero outside their edge; at a vertex one selects a single incident-end value, which is common by continuity. The bridge representation describes the conditional field within edges. To obtain the distribution of $\mv U$, we use the conditional representation.
+
+\subsection{Boundaryless shifted fields}
+The covariance construction in the reference manuscript is
+\begin{align}\label{eq:covmod}
+ \widetilde{\mv r}_{\ell,\alpha,p,r}(t_1,t_2)
+ ={}&\mv r_{\alpha,p,r}(t_1,t_2)\\
+ &+\begin{bmatrix}\mv r_{\alpha,p,r}(t_1,0)&
+ \mv r_{\alpha,p,r}(t_1,\ell)\end{bmatrix}
+ \begin{bmatrix}
+ \mv r_{\alpha,p,r}(0,0)&-\mv r_{\alpha,p,r}(0,\ell)\\
+ -\mv r_{\alpha,p,r}(\ell,0)&\mv r_{\alpha,p,r}(0,0)
+ \end{bmatrix}^{-1}
+ \begin{bmatrix}\mv r_{\alpha,p,r}(0,t_2)\\
+ \mv r_{\alpha,p,r}(\ell,t_2)\end{bmatrix}.
+ \nonumber
+\end{align}
+A boundaryless shifted Whittle--Mat\'ern process is the centered Gaussian process whose covariance is the first entry of this matrix. The standard integer-order boundaryless component is defined by the same construction with its own stationary covariance and derivative state~\cite{statinf}.
+
+For an integer $j\geq0$, let $\mathcal K_j(f)$ denote the vertex conditions
+\begin{equation}\label{eq:Kirchhoff_alpha}
+ \begin{cases}
+ f_e^{(2k)}(v)=f_{e'}^{(2k)}(v),&2k\leq j,\\
+ \displaystyle\sum_{e\in\mathcal E_v}\partial_e^{(2k-1)}f(v)=0,
+ &2k-1\leq j,\quad k\geq1.
+ \end{cases}
+\end{equation}
+In the first line $e,e'$ are incident ends at $v$. In the second, the sign of the edge-coordinate odd derivative is positive at the initial end and negative at the terminal end.
+
+\begin{Theorem}[Conditional representation]\label{thm:representation}
+Let $\{\widetilde u_e:e\in\mathcal E\}$ be independent boundaryless shifted Whittle--Mat\'ern processes with parameters $(\alpha,p,r,\kappa,\tau)$, and let $\widetilde u$ act as $\widetilde u_e$ on edge $e$. Then the shifted graph field has finite-dimensional distributions
+\begin{equation}\label{condrep}
+ \mv u(\mv s)\overset d=
+ \widetilde{\mv u}(\mv s)\mid\mathcal K_{\floor\alpha}(\widetilde u).
+\end{equation}
+For the base component $u_0$, the corresponding constraints are $\mathcal K_{\floor\alpha-1}$.
+\end{Theorem}
+The Cameron--Martin argument follows the conditional representation in~\cite{statinf} and the supplied graph manuscript. Its ingredients and remaining proof checks are stated in Appendix~\ref{CM_bdless_cond_pres}.
+
+\section{Distribution of the process at the graph vertices}\label{distribution}
+\subsection{Endpoint distributions and constraints}
+For noninteger $\alpha>1$, the derivative states are
+\begin{align}\label{uiproc}
+ \mv u_0(s)&=[u_0(s),u_0'(s),\ldots,u_0^{(\floor\alpha-1)}(s)]^\top,\\
+ \mv u_i(s)&=[u_i(s),u_i'(s),\ldots,u_i^{(\floor\alpha)}(s)]^\top,
+ \quad i=1,\ldots,m.
+ \nonumber
+\end{align}
+Let $\widetilde{\mv U}_i$ stack the endpoint states of the independent boundaryless edge fields as in~\eqref{eq:dens_u2}, and let $\mv U_i$ be the corresponding vector for the conditioned graph component. Write
+\begin{equation}\label{eq:distribution_boundaryless}
+ \widetilde{\mv U}_i\sim\pN(0,\widetilde{\mv Q}_i^{-1}),
+ \qquad \widetilde{\mv Q}_i=\diag_{e\in\mathcal E}
+ (\widetilde{\mv Q}_{i,e}).
+\end{equation}
+If $\mv Q_{i,e}$ is the stationary joint endpoint precision and $\mv r_i(0,0)$ is the same-point covariance of its derivative state, the endpoint correction is
+\begin{equation}\label{eq:Qiedge}
+ \widetilde{\mv Q}_{i,e}=\mv Q_{i,e}
+ -\frac12\begin{bmatrix}\mv r_i(0,0)^{-1}&0\\
+ 0&\mv r_i(0,0)^{-1}\end{bmatrix}.
+\end{equation}
+Here $\mv r_i$ denotes $\mv r_{\alpha,p_i,r_i}$ for $i\geq1$ and the base component's stationary state covariance for $i=0$. These are built from the full covariances~\eqref{eq:rho0_corrected}--\eqref{shiftedmatern}; their scale is retained before endpoint inversion. Equivalently, if endpoint matrices are first computed from the base kernel with factor $k\sigma^2c_\alpha/c_{\floor\alpha}$ removed, restore its precision by multiplying by $(k\sigma^2c_\alpha/c_{\floor\alpha})^{-1}$. For the shifted kernel with factor $r_i\sigma^2$ removed, restore the precision by multiplying by $(r_i\sigma^2)^{-1}$. This is the normalization used in the consolidated implementation in \texttt{derivation.tex}. No second factor of $\tau^2$ is applied to a precision already computed from the full physical covariance.
+
+The vertex constraints are encoded by full-row-rank matrices $\mv K_i$:
+\begin{equation}\label{eq:dens_u}
+ \mv U_i\overset d=\widetilde{\mv U}_i\mid
+ \{\mv K_i\widetilde{\mv U}_i=0\}.
+\end{equation}
+There are $\floor\alpha$ coordinates per endpoint for $i=0$ and $\floor\alpha+1$ for $i\geq1$. At each even derivative order, continuity gives $\deg(v)-1$ independent constraints; at each odd order, Kirchhoff matching gives one. Thus, writing $k_i$ for the number of rows,
+\begin{align}\label{constk}
+ k_0&=\sum_{v\in\mathcal V}
+ \left\{\ceil{\floor\alpha/2}(\deg(v)-1)+\floor{\floor\alpha/2}\right\},\\
+ k_i&=\sum_{v\in\mathcal V}
+ \left\{\ceil{(\floor\alpha+1)/2}(\deg(v)-1)
+ +\floor{(\floor\alpha+1)/2}\right\},\quad i\geq1.
+ \nonumber
+\end{align}
+Loops contribute both of their ends.
+
+Set
+\begin{equation}
+ \bar{\mv U}=[\mv U_0^\top,\ldots,\mv U_m^\top]^\top,
+ \qquad \mv A=[A_0,\ldots,A_m],
+\end{equation}
+where $A_i$ selects each component's value at the graph vertices from $\mv U_i$. Then
+\begin{equation}\label{eq:Uv}
+ \bar{\mv U}_v=(u_{approx}(v_1),\ldots,u_{approx}(v_{|\mathcal V|}))^\top
+ =\mv A\bar{\mv U}.
+\end{equation}
+The conditioning formula gives
+\begin{align}\label{eq:Uv_conditional}
+ \bar{\mv U}_v&\sim\pN(0,\mv A\mv\Sigma\mv A^\top),
+ \qquad \mv\Sigma=\diag(\Sigma_0,\ldots,\Sigma_m),\\
+ \Sigma_i&=\widetilde{\mv Q}_i^{-1}
+ -\widetilde{\mv Q}_i^{-1}\mv K_i^\top
+ (\mv K_i\widetilde{\mv Q}_i^{-1}\mv K_i^\top)^{-1}
+ \mv K_i\widetilde{\mv Q}_i^{-1}.
+ \nonumber
+\end{align}
+This is useful for checking small examples, but generally loses sparsity. We therefore use the same change of basis as Corollary~3 of~\cite{statinf}.
+
+\subsection{Sparse representation: the counterpart of Corollary 3}
+Choose an orthogonal matrix $\mv T_i$ so that the first $k_i$ transformed coordinates span the row space of $\mv K_i$, and define
+\begin{equation}\label{eq:Q_star_tilde}
+ \widetilde{\mv Q}_i^*=\mv T_i\widetilde{\mv Q}_i\mv T_i^\top.
+\end{equation}
+Let $\mv T_{i,\Ac}$ be the remaining rows and $\widetilde{\mv Q}_{i,\Ac\Ac}^*$ the corresponding principal block. Orthogonality is understood in the precision transformation above. The constraints and transformations depend on graph incidence and derivative order, and may be constructed locally at each vertex~\cite{constraints}.
+
+\begin{Corollary}\label{cor:sample_Uv}
+The endpoint vector of component $i$ has covariance
+\begin{equation}\label{eq:Ui_sparse}
+ \Cov(\mv U_i)=\mv T_{i,\Ac}^\top
+ (\widetilde{\mv Q}_{i,\Ac\Ac}^*)^{-1}\mv T_{i,\Ac}.
+\end{equation}
+The approximating field at the vertices satisfies
+\begin{equation}\label{eq:Uv_sparse}
+ \bar{\mv U}_v\sim\pN\left(0,
+ \sum_{i=0}^m A_i\mv T_{i,\Ac}^\top
+ (\widetilde{\mv Q}_{i,\Ac\Ac}^*)^{-1}\mv T_{i,\Ac}A_i^\top\right).
+\end{equation}
+All extraction maps, changes of basis, and free-coordinate precision blocks in this expression have sparse local structure.
+\end{Corollary}
+The proof is the componentwise application of Corollary~3 in~\cite{statinf}; see Appendix~\ref{CM_bdless_cond_pres}. The covariance in~\eqref{eq:Uv_sparse} need not be sparse. The computational representation retains the component free coordinates instead of forming this covariance or inverting a constrained singular matrix. At an integer $\alpha$, use the single exact component and recover the original result.
+
+The integer $\alpha=3$ calculation in the updated derivation provides a normalization check: the single real-line component has $\sigma^2=3/(16\tau^2\kappa^5)$, so an endpoint precision computed at unit real-line variance is multiplied by $16\tau^2\kappa^5/3$. Its state is $(u,u',u'')$, with continuity of $u,u''$ and Kirchhoff matching of $u'$. The free precision is the principal block $\widetilde{\mv Q}_{\Ac\Ac}^*$ after conditioning, not a Schur complement. The return map to graph values is $\mv A\mv T_\Ac^\top$, so a code extraction matrix that already includes $\mv T_\Ac^\top$ must not be multiplied by it again.
+
+For the likelihood calculations it is convenient to use the aggregate versions of the same matrices:
+\begin{equation}\label{eq:aggregates}
+ \widetilde{\mv Q}=\diag_{i=0}^m(\widetilde{\mv Q}_i),\qquad
+ \mv T=\diag_{i=0}^m(\mv T_i),\qquad
+ \widetilde{\mv Q}^*=\mv T\widetilde{\mv Q}\mv T^\top.
+\end{equation}
+Let $\Ac$ select all unconstrained coordinates, component by component. Thus $\mv T_\Ac$ stacks the free rows, and $\widetilde{\mv Q}_{\Ac\Ac}^*$ is block diagonal with blocks $\widetilde{\mv Q}_{i,\Ac\Ac}^*$. Equivalently,
+\begin{equation}\label{eq:Uv_sparse_aggregate}
+ \Cov(\bar{\mv U}_v)=\mv A\mv T_\Ac^\top
+ (\widetilde{\mv Q}_{\Ac\Ac}^*)^{-1}\mv T_\Ac\mv A^\top.
+\end{equation}
+This is the same notation and covariance form as the integer-order graph result, with the independent rational components included in the block structure.
+
+\subsection{Log-likelihood evaluation}\label{sec:likelihood}
+Suppose $y_j=u_{approx}(s_j)+\varepsilon_j$, where the independent errors have distribution $\pN(0,\sigma_\varepsilon^2)$. A fixed regression mean may first be subtracted from $\mv y$. As in Section~5.2 of~\cite{statinf}, turn observation locations into degree-two vertices and subdivide the affected edges. This preserves the continuum graph operator. Let $\bar{\mv A}$ be the rows of $\mv A$ selecting the observation locations on this extended graph.
+
+Define the posterior precision and mean in free coordinates by
+\begin{align}\label{eq:posterior}
+ \widetilde{\mv Q}_{p,\Ac\Ac}
+ &=\widetilde{\mv Q}_{\Ac\Ac}^*
+ +\sigma_\varepsilon^{-2}\mv T_\Ac\bar{\mv A}^\top
+ \bar{\mv A}\mv T_\Ac^\top,\\
+ \widetilde{\mv\mu}
+ &=\sigma_\varepsilon^{-2}
+ \widetilde{\mv Q}_{p,\Ac\Ac}^{-1}
+ \mv T_\Ac\bar{\mv A}^\top\mv y.
+ \nonumber
+\end{align}
+The counterpart of the noisy-observation likelihood in Section~5.2 is
+\begin{align}\label{eq:likelihood}
+ \ell(\sigma_\varepsilon,\tau,\kappa,\alpha;\mv y)
+ ={}&-\frac n2\log(2\pi)-n\log\sigma_\varepsilon
+ +\frac12\log|\widetilde{\mv Q}_{\Ac\Ac}^*|
+ -\frac12\log|\widetilde{\mv Q}_{p,\Ac\Ac}|\\
+ &-\frac1{2\sigma_\varepsilon^2}\mv y^\top\mv y
+ +\frac12\widetilde{\mv\mu}^{\top}
+ \widetilde{\mv Q}_{p,\Ac\Ac}\widetilde{\mv\mu}.
+ \nonumber
+\end{align}
+All normalizing terms are retained. The expression follows by completing the square and integrating the free Gaussian coordinates. Sparse Cholesky factorizations give the two determinants and the posterior solve. Matrix inverses in these formulas denote linear solves. The posterior couples components through observations, even though the prior free-coordinate precision is block diagonal.
+
+For direct observations with no measurement error, let
+\begin{equation}\label{eq:directcov}
+ \Sigma_s=\bar{\mv A}\mv T_\Ac^\top
+ (\widetilde{\mv Q}_{\Ac\Ac}^*)^{-1}
+ \mv T_\Ac\bar{\mv A}^\top.
+\end{equation}
+For distinct locations the direct Gaussian log-likelihood is
+\begin{equation}\label{eq:directlikelihood}
+ \ell(\tau,\kappa,\alpha;\mv y)
+ =-\frac n2\log(2\pi)-\frac12\log|\Sigma_s|
+ -\frac12\mv y^\top\Sigma_s^{-1}\mv y.
+\end{equation}
+As in~\cite{statinf}, computational treatment of direct observations uses the sparse linear-constraint methods of~\cite{constraints}, rather than forming a large dense $\Sigma_s$. Equation~\eqref{eq:directlikelihood} supplies the covariance reference for verification on small graphs. It is a separate case from the positive-noise formula.
+
+\subsection{Prediction and simulation}
+Insert prediction sites into the graph in the same way. If $\bar{\mv A}_p$ selects prediction rows from the vertex extraction map, the conditional mean is
+\begin{equation}\label{eq:prediction}
+ \pE(\bar{\mv U}_p\mid\mv y)=\bar{\mv A}_p\mv T_\Ac^\top
+ \widetilde{\mv\mu},
+\end{equation}
+and the conditional covariance is
+\begin{equation}
+ \Cov(\bar{\mv U}_p\mid\mv y)=
+ \bar{\mv A}_p\mv T_\Ac^\top
+ \widetilde{\mv Q}_{p,\Ac\Ac}^{-1}
+ \mv T_\Ac\bar{\mv A}_p^\top.
+\end{equation}
+Alternatively, use the bridge representation on an unmodified edge, retaining the conditional bridge variance. Sampling is performed independently for the component free coordinates using the Cholesky factors of $\widetilde{\mv Q}_{i,\Ac\Ac}^*$, followed by the transformations and extraction in~\eqref{eq:Uv_sparse}.
+
+\subsection{Comparison with FEM plus rational approximation}\label{sec:femcomparison}
+The FEM manuscript~\cite{femmanuscript} uses basis functions $\psi_j$ and writes $u_h(s)=\sum_j u_j\psi_j(s)$. Retaining its notation within this comparison, the mass matrix is $\mv C$, the stiffness matrix is $\mv G$, and the discrete elliptic matrix is $\mv L=\mv G+\mv C^\kappa$. The matrix $\mv L$ is distinguished by bold type from the continuum operator $L$. For constant coefficients and $\floor\alpha\geq1$, its rational components have precisions
+\begin{equation}\label{eq:FEMprecision}
+ \mv Q_i=\frac{\tau^2\kappa^{2(\alpha-\floor\alpha-1)}}{r_i}
+ (\mv L-\kappa^2p_i\mv C)(\mv C^{-1}\mv L)^{\floor\alpha},
+ \qquad i=1,\ldots,m,
+\end{equation}
+when using the same normalized coefficients as~\eqref{eq:partial_frac_dec}. The base component has precision
+\begin{equation}\label{eq:FEMprecision0}
+ \mv Q_0=\frac{\tau^2\kappa^{2(\alpha-\floor\alpha)}}{k}
+ \mv L(\mv C^{-1}\mv L)^{\floor\alpha-1}.
+\end{equation}
+These expressions are the FEM manuscript's component formulas with the normalized-to-physical scaling from~\eqref{eq:componentcovariances} included. Mass lumping replaces $\mv C$ by a diagonal matrix to obtain sparse products. The observation matrix has entries $\mv A_{ij}=\psi_j(s_i)$ and is repeated across independent components. This is the discrete rational construction of~\cite{covrat,femmanuscript}.
+
+Both methods therefore retain independent Gaussian components and use sparse Gaussian integration for likelihood-based estimation. In the graph construction, the independent variables are the endpoint derivative states under vertex constraints. In FEM, they are the finite element coefficients. The proposed method approximates the fractional power and evaluates the resulting graph Markov components directly; FEM also approximates the spatial representation on a mesh.
+
+The supplied FEM covariance estimate has the form
+\begin{equation}\label{eq:FEMerror}
+ \|\varrho^\alpha-\varrho_{h,m}^\alpha\|_{L_2(\Gamma\times\Gamma)}
+ \lesssim h^{\min\{2\alpha-1/2,2\}-\varepsilon}
+ +\mathbb I_{\{\alpha\notin\mathbb N\}}h^{-1/2}
+ e^{-2\pi\sqrt{\{\alpha\}m}},
+\end{equation}
+under the assumptions of~\cite{femmanuscript}. Compare this with~\eqref{total_error_bound}, which contains no FEM term. The effects of mass lumping and coefficient approximations should be included in an implementation comparison.
+
+The main benchmark should compare the same constant-coefficient statistical model at matched covariance or likelihood accuracy. Equal rational orders alone do not ensure equal total error. Record assembly time, factorization time, memory, and total optimization time, as well as latent dimension. On intervals, the fixed-order state representation permits cost linear in the number of locations~\cite{ratinterval}; on general graphs, factorization cost also depends on graph connectivity and fill. No general linear-cost claim follows solely from sparse precision matrices.
+
+\section{Numerical results}\label{numerics}
+\draftnote{This section specifies the experiments to be completed. Existing figures and numerical claims in the supplied graph manuscript are not presented as newly verified results.}
+
+\subsection{Interval and tadpole covariance comparisons}
+Follow the reference manuscript by comparing $\varrho_{approx}$ and $\varrho_{true}$ at evenly spaced locations $s_1,\ldots,s_N$. Its pairwise root mean square and maximum errors are
+\begin{align}\label{errorapprox}
+ \left(\frac1{N^2}\sum_{i,j=1}^N
+ |\varrho_{true}(s_i,s_j)-\varrho_{approx}(s_i,s_j)|^2\right)^{1/2},\\
+ \max_{i,j}|\varrho_{true}(s_i,s_j)-\varrho_{approx}(s_i,s_j)|.
+ \nonumber
+\end{align}
+For approximately uniform arc-length sampling, multiply the first quantity by the total graph length to approximate the unnormalized $L_2(\Gamma\times\Gamma)$ norm. Contributions from all edge pairs are included.
+
+On $\Gamma=[0,\ell]$ with Neumann endpoints, use the folded real-line covariance
+\begin{equation}\label{eq:intervalreference}
+ \varrho_{true}(s,t)=\sum_{j\in\mathbb Z}
+ \{\varrho(s-t+2j\ell;\kappa,\alpha-\tfrac12,\sigma)
+ +\varrho(s+t+2j\ell;\kappa,\alpha-\tfrac12,\sigma)\}.
+\end{equation}
+Increase the truncation until reference error is negligible. Compare covariance sections, marginal variances, and~\eqref{errorapprox} across rational orders and smoothness values. For a fixed nominal range set $\kappa=\sqrt{8\nu}/\rho$, where $\nu=\alpha-1/2$; choose $\tau$ from~\eqref{eq:matern_cov} when fixing the real-line variance.
+
+For the tadpole, use a pendant edge of length one and a loop of length two, as in the reference manuscript. A spectral reference is
+\begin{equation}\label{overkill}
+ \varrho_M(s,s')=\tau^{-2}\sum_{j=1}^M
+ \lambda_j^{-\alpha}\eig_j(s)\eig_j(s').
+\end{equation}
+The eigensystem must include the constant mode and multiplicities. Check normalization and Kirchhoff conditions before using explicit eigenfunctions, and increase $M$ until the reference stabilizes. Report within-edge and cross-edge covariance errors. For $1/2<\alpha<1$, compare an explicitly valid construction such as~\eqref{quadapprox}; do not treat the constant white-noise term as an ordinary pointwise covariance.
+
+\subsection{Likelihood-based estimation and the FEM comparison}
+For small graphs, check~\eqref{eq:likelihood} against the dense Gaussian likelihood using the same component covariance. At integer $\alpha=1,2,3$, verify agreement with exact integer inference. Include branches, loops, parallel edges, and invariance under adding degree-two vertices. Compare approximate likelihoods with a sufficiently accurate spectral reference at fractional smoothness.
+
+For simulated data, estimate $\tau$, $\kappa$, measurement-noise variance, and, where supported by the approximation, $\alpha$. Compare estimates and predictions as the rational order and FEM mesh width vary. Evaluate parameter bias, RMSE, predictive uncertainty, and predictive log-scores. A practical optimization study is separate from establishing consistency or asymptotic normality of these estimators; the exact-model results of~\cite{statinf} are not automatically results for a fixed rational approximation.
+
+Use identical data, means, noise models, and optimization tolerances for the graph and FEM methods. First fix the rational order and study spatial discretization effects; then compare computation at matched likelihood or covariance accuracy. Include unevenly spaced observations and short edges, since derivative endpoint covariances can be ill-conditioned. The updated derivation~\cite{localderivation} supplies conditioning details for these checks without changing the notation of the present construction.
+
+\subsection{Discussion}
+The principal extension is the componentwise sparse formula~\eqref{eq:Uv_sparse_aggregate} and its use in~\eqref{eq:likelihood}. These retain the conditional representation and notation of the existing graph theory while accommodating the rational components from the interval construction. The likelihood is exact for the selected rational approximation and reduces to exact graph inference at integer smoothness. The FEM comparison must establish the practical value of avoiding a spatial mesh at matched accuracy. The low-smoothness regime, completion of the shifted boundaryless proof details, and numerical results remain tasks for the full paper.
+
+\begin{thebibliography}{9}
+\bibitem{statinf}
+D. Bolin, A. B. Simas, and J. Wallin (2026).
+Statistical inference for Gaussian Whittle--Mat\'ern fields on metric graphs.
+\emph{Journal of the Royal Statistical Society Series B: Statistical Methodology},
+\textbf{88}(5), 1805--1823.
+\href{https://doi.org/10.1093/jrsssb/qkag074}{doi:10.1093/jrsssb/qkag074}.
+
+\bibitem{ratinterval}
+D. Bolin, V. Mehandiratta, and A. B. Simas (2025).
+Linear cost and exponentially convergent approximation of Gaussian Mat\'ern processes on intervals.
+\emph{Journal of Machine Learning Research}, \textbf{26}(96), 1--34.
+\url{https://www.jmlr.org/papers/v26/24-1779.html}.
+
+\bibitem{constraints}
+D. Bolin and J. Wallin (2021).
+Efficient methods for Gaussian Markov random fields under sparse linear constraints.
+\emph{Advances in Neural Information Processing Systems}, \textbf{34}, 9882--9894.
+\url{https://proceedings.neurips.cc/paper/2021/hash/51e6d6e679953c6311757004d8cbbba9-Abstract.html}.
+
+\bibitem{graphfields}
+D. Bolin, A. B. Simas, and J. Wallin (2024).
+Gaussian Whittle--Mat\'ern fields on metric graphs.
+\emph{Bernoulli}, \textbf{30}(2), 1611--1639.
+\href{https://doi.org/10.3150/23-BEJ1647}{doi:10.3150/23-BEJ1647}.
+
+\bibitem{covrat}
+D. Bolin, A. B. Simas, and Z. Xiong (2024).
+Covariance-based rational approximations of fractional SPDEs for computationally efficient Bayesian inference.
+\emph{Journal of Computational and Graphical Statistics}, \textbf{33}(1), 64--74.
+\href{https://doi.org/10.1080/10618600.2023.2231051}{doi:10.1080/10618600.2023.2231051}.
+
+\bibitem{femmanuscript}
+D. Bolin, L. Riera-Segura, and A. B. Simas.
+A new class of non-stationary Gaussian fields with arbitrary smoothness on metric graphs.
+Supplied manuscript, \texttt{main.tex}, inspected 23 November 2026.
+
+\bibitem{localderivation}
+Local research notes. \texttt{derivation.tex}, supplied project version inspected 23 November 2026.
+
+\bibitem{chapterseven}
+L. Riera-Segura. Proposal Chapter~7, \texttt{Chapter\_7.tex}, supplied version inspected 23 November 2026.
+\end{thebibliography}
+\appendix
+\section{Proofs of results of Section~\ref{rationalapprox}}\label{rationalappendix}
+\subsection{Rational covariance error}
+\begin{proof}[Proof of Theorem~\ref{ra_bound}]
+Using $\mathcal C=\kappa^{-2\alpha}\tau^{-2}B^{-\alpha}$ and the common eigensystem, the squared kernel error is
+\begin{align*}
+ \|\varrho_m^\alpha-\varrho^\alpha\|_{L_2(\Gamma\times\Gamma)}^2
+ ={}&\kappa^{-4\alpha}\tau^{-4}\sum_{j\geq1}
+ \left(\frac{\lambda_j}{\kappa^2}\right)^{-2\floor\alpha}
+ \left|\left(\frac{\kappa^2}{\lambda_j}\right)^{\{\alpha\}}
+ -r_m\!\left(\frac{\kappa^2}{\lambda_j}\right)\right|^2\\
+ \leq{}&\kappa^{-4\alpha}\tau^{-4}
+ \sup_{x\in[0,1]}|x^{\{\alpha\}}-r_m(x)|^2
+ \sum_{j\geq1}\left(\frac{\lambda_j}{\kappa^2}\right)^{-2\floor\alpha}.
+\end{align*}
+For $\floor\alpha\geq1$, the sum is finite by Weyl asymptotics. Applying the best-rational approximation bound on $[0,1]$ from~\cite{ratinterval} gives~\eqref{total_error_bound}. Integer smoothness uses the single exact covariance.
+\end{proof}
+For~\eqref{eq:weakerror}, applying $L^{-s}$ yields the summable weight $\sum_j\lambda_j^{-2s}$ and the same scalar argument with $\{\alpha\}=\alpha$. Constants include the factor $\kappa^{-2\alpha}\tau^{-2}$. This establishes a smoothed Hilbert--Schmidt error and does not give point values for the white-noise term.
+
+\subsection{Shifted covariance function}
+\begin{proof}[Proof of Proposition~\ref{shiftedcov}]
+Use $f_i$ from~\eqref{eq:component_spectra} and the partial-fraction identity in the current derivation:
+\begin{align}\label{eq:scaled_partial_fraction}
+ \frac1{(\kappa^2+\omega^2)^{\floor\alpha}
+ (\kappa^2(1-p)+\omega^2)}
+ ={}&\frac1{(\kappa^2p)^{\floor\alpha}
+ (\kappa^2(1-p)+\omega^2)}\\
+ &-\sum_{j=1}^{\floor\alpha}
+ \frac1{(\kappa^2p)^{\floor\alpha+1-j}(\kappa^2+\omega^2)^j}.
+ \nonumber
+\end{align}
+The identity follows from the finite geometric sum. In physical frequencies,
+\[
+ f_i(\omega)=A\sigma^2r_i\kappa^{-2(\alpha-\floor\alpha-1)}
+ \frac1{(\kappa^2+\omega^2)^{\floor\alpha}
+ (\kappa^2(1-p_i)+\omega^2)}.
+\]
+Apply~\eqref{eq:this_is_THE_Fourier_conv_used} to each term. The coefficients of the unit-variance exponential kernel and the order-$j$ Mat\'ern kernel are, respectively,
+\[
+ \frac{r_i\sigma^2c_\alpha\sqrt\pi}
+ {p_i^{\floor\alpha}\sqrt{1-p_i}},
+ \qquad
+ -\frac{r_i\sigma^2c_\alpha}{p_i^{\floor\alpha+1-j}c_j}.
+\]
+Absorbing these positive variance ratios into the standard-deviation argument of $\varrho$, while keeping the signed powers of $p_i$ outside, gives~\eqref{shiftedmatern}. The base spectrum similarly gives the variance factor $k\sigma^2c_\alpha/c_{\floor\alpha}$ in~\eqref{eq:rho0_corrected}. This is the covariance derivation in \texttt{derivation.tex}.
+\end{proof}
+
+\section{Shifted Whittle--Mat\'ern fields and their Markov properties}\label{markovsection}
+\subsection{Shifted Whittle--Mat\'ern field}
+With the normalized shift from the updated derivation, use
+\begin{equation}\label{eq:Lalpha}
+ L_\alpha=L^{\floor\alpha}(L-\kappa^2pI),\qquad p<0.
+\end{equation}
+Its eigenvalues are $\lambda_j^{\floor\alpha}(\lambda_j-\kappa^2p)$. Since
+\[
+ \lambda_j^{\floor\alpha+1}\leq
+ \lambda_j^{\floor\alpha}(\lambda_j-\kappa^2p)
+ \leq(1+|p|)\lambda_j^{\floor\alpha+1},
+\]
+the space $\dot H_{L_\alpha}=D(L_\alpha^{1/2})$ agrees with $\dot H_L^{\floor\alpha+1}$ with equivalent norms. The squared Cameron--Martin norm of the shifted process is $\tau^2\kappa^{2(\alpha-\floor\alpha-1)}/r$ times the spectral quadratic form of $L_\alpha$, as required by~\eqref{shiftednew}.
+
+\subsection{Markov properties}
+The local inner product has the form used in the graph manuscript, with the scale and shift required by~\eqref{shiftednew}:
+\begin{align}\label{CM_norm_graph}
+ \langle f,g\rangle_{\floor\alpha,\Gamma}
+ ={}&\frac{\tau^2\kappa^{2(\alpha-\floor\alpha-1)}}{r}\sum_{e\in\mathcal E}
+ \sum_{j=0}^{\floor\alpha}\binom{\floor\alpha}{j}
+ \kappa^{2(\floor\alpha-j)}\\
+ &\quad\cdot\left\{\kappa^2(1-p)\int_e f_e^{(j)}g_e^{(j)}\md t
+ +\int_e f_e^{(j+1)}g_e^{(j+1)}\md t\right\}.
+ \nonumber
+\end{align}
+On the compatible graph space this agrees with the spectral inner product by integration by parts. The boundary terms cancel through~\eqref{eq:Kirchhoff_alpha}. The form is local, and the corresponding shifted field is Markov of order $\floor\alpha+1$, as developed in the reference manuscript. The standard component has order $\floor\alpha$~\cite{statinf}. These are the component orders used in~\eqref{uiproc}; they do not assert that the scalar sum is Markov of the same order.
+
+\section{Proof for the edge representation}\label{app:proofs_edge}
+\begin{proof}[Proof of Theorem~\ref{thm:ReprTheoremEdge_Refined}]
+For the stationary shifted process, Gaussian regression onto $B^\alpha u_e$ gives the mean~\eqref{eq:edge_repr_Solution} and residual covariance~\eqref{eq:cov_func_whittle_matern_bridge}. The residual is independent of the endpoint state and has zero endpoint derivatives through order $\floor\alpha$.
+
+For the graph field, restrict the local Cameron--Martin inner product~\eqref{CM_norm_graph} to functions supported in one edge with these zero endpoint traces. The resulting space and inner product coincide with those of the stationary shifted bridge, as in the bridge argument in~\cite{statinf} and the supplied graph manuscript. Its orthogonal complement gives the endpoint regression mean $\mv S_e(t)B^\alpha u_e$. The zero-trace spaces for different edges are mutually orthogonal, so the Gaussian bridge residuals are independent across edges and independent of the endpoint states. This proves~\eqref{eq:edgerepresentation} and its graph version~\eqref{eq:bridge_representation}.
+\end{proof}
+
+\section{The CM boundaryless shifted Whittle--Mat\'ern process and proof of conditional representation}\label{CM_bdless_cond_pres}
+\subsection{CM boundaryless shifted process}
+As in the reference manuscript, define the CM boundaryless shifted process on $[0,\ell]$ by Cameron--Martin space $H^{\floor\alpha+1}([0,\ell])$ with inner product
+\begin{align}\label{CM_norm}
+ \langle f,g\rangle_{\floor\alpha,\kappa,\tau}
+ ={}&\frac{\tau^2\kappa^{2(\alpha-\floor\alpha-1)}}{r}\sum_{j=0}^{\floor\alpha}
+ \binom{\floor\alpha}{j}\kappa^{2(\floor\alpha-j)}\\
+ &\quad\cdot\left\{\kappa^2(1-p)\int_0^\ell f^{(j)}g^{(j)}\md t
+ +\int_0^\ell f^{(j+1)}g^{(j+1)}\md t\right\}.
+ \nonumber
+\end{align}
+Independent edge copies have the direct-sum Cameron--Martin space and inner product~\eqref{CM_norm_graph}. Imposing~\eqref{eq:Kirchhoff_alpha} restricts this space to the graph Cameron--Martin space of the shifted field. Gaussian conditioning therefore yields the graph law.
+
+The reference manuscript identifies this CM boundaryless process with the covariance-based process~\eqref{eq:covmod}, using the same endpoint conditional laws and joining argument as the integer-order construction. This identification supplies Theorem~\ref{thm:representation}. The stationary endpoint covariance and~\eqref{eq:covmod} then give the half-endpoint correction~\eqref{eq:Qiedge}.
+
+\draftnote{The final paper should provide the complete shifted-case verification of the covariance/CM identification, including derivative signs at both endpoints, following the proof in \texttt{graph-rational.tex}.}
+
+\subsection{Sparse vertex distribution}
+\begin{proof}[Proof of Corollary~\ref{cor:sample_Uv}]
+For each component, the transformation $\widetilde{\mv U}_i^*=\mv T_i\widetilde{\mv U}_i$ separates constrained and unconstrained coordinates. Conditioning the first $k_i$ coordinates to zero leaves a Gaussian free vector with precision $\widetilde{\mv Q}_{i,\Ac\Ac}^*$. Transforming back gives~\eqref{eq:Ui_sparse}. Applying $A_i$ and adding the independent component covariances gives~\eqref{eq:Uv_sparse}. Stacking the component free vectors gives~\eqref{eq:Uv_sparse_aggregate}. This retains the form of Corollary~3 in~\cite{statinf}.
+\end{proof}
+The likelihood~\eqref{eq:likelihood} follows from the same free-coordinate Gaussian integration used in Section~5.2 of~\cite{statinf}, with the aggregate matrices~\eqref{eq:aggregates} and observation extraction $\bar{\mv A}$.
+
+\subsection{Source conventions}
+The rational decomposition follows~\cite{ratinterval}; the sparse graph representation and likelihood follow~\cite{statinf}. Structure and endpoint notation follow \texttt{graph-rational.tex}. All component scaling uses the current \texttt{derivation.tex}: $B=\kappa^{-2}L$, dimensionless $k,r_i,p_i$, the symmetric Fourier pair, and~\eqref{eq:componentcovariances}--\eqref{shiftedmatern}. These full covariances determine the endpoint matrices and likelihood. Chapter~7 supports the representations; the FEM comparison uses the same normalized coefficients.
+\end{document}
