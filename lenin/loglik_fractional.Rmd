@@ -167,6 +167,8 @@ loglik <- rat_loglikelihood(graph = graph_rat,
                   theta = theta,
                   alpha = alpha, 
                   m = m,
+                  type_rational_approx = "chebfun",
+                  type_interp = "spline",
                   BC = BC)
 loglik
 ```

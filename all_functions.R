@@ -1628,6 +1628,8 @@ lazy_likelihood_alpha_rat <- function(graph,
                                             sigma_e,
                                             alpha,
                                             m,
+                                            type_rational_approx = "chebfun",
+                                            type_interp = "spline",
                                             Y){
   n <- length(Y)
   Q_and_A <- rat_covariance(
@@ -1636,6 +1638,8 @@ lazy_likelihood_alpha_rat <- function(graph,
       tau = tau, 
       alpha = alpha, 
       m = m, 
+      type_rational_approx = type_rational_approx,
+      type_interp = type_interp,
       build_cov = FALSE)
   
   AT_Ut <- Q_and_A$A
@@ -1664,6 +1668,8 @@ rat_loglikelihood <- function(graph,
                               theta,
                               alpha,
                               m,
+                              type_rational_approx = "chebfun",
+                              type_interp = "spline",
                               BC = 0){
   
   kappa = exp(theta[3])
@@ -1685,6 +1691,8 @@ rat_loglikelihood <- function(graph,
                                      sigma_e = sigma_e, 
                                      alpha = alpha, 
                                      m = m, 
+                                     type_rational_approx = type_rational_approx,
+                                     type_interp = type_interp,
                                      Y = Y))
   }
 }

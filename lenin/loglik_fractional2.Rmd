@@ -49,11 +49,13 @@ tau_ref <- sqrt(gamma(nu_ref) /
 sigma_e_ref <- 0.5
 m <- 2
 BC <- 0
+type_rational_approx <- "chebfun"
+type_interp <- "spline"
 
 sim_operator <- rSPDE::matern.operators(
   alpha = alpha_ref, kappa = kappa_ref, tau = tau_ref,
   graph = graph_fem, m = m, parameterization = "spde",
-  type = "covariance", type_rational_approximation = "chebfun"
+  type = "covariance", type_rational_approximation = type_rational_approx
 )
 
 obs_per_edge <- 20
@@ -76,8 +78,9 @@ graph_rat$add_observations(
 
 The grid varies alpha, kappa, tau, and the measurement-error standard deviation
 sigma_e while holding the approximation order and FEM mesh fixed. Both
-approximations use the Chebfun method for fractional alpha. The likelihoods use
-no fixed effects.
+approximations use the method selected in `type_rational_approx` for fractional
+alpha. `type_interp` controls interpolation for the rational likelihood. The
+likelihoods use no fixed effects.
 
 In the original graph_lme comparison, alpha = 1 and alpha = 2 use WM1 and WM2
 on graph_rat, respectively. Here, rat_loglikelihood evaluates those integer
@@ -99,7 +102,7 @@ compare_likelihoods <- function(alpha, kappa, tau, sigma_e) {
   operators <- rSPDE::matern.operators(
     alpha = alpha, kappa = kappa, tau = tau,
     graph = graph_fem, m = m, parameterization = "spde",
-    type = "covariance", type_rational_approximation = "chebfun"
+    type = "covariance", type_rational_approximation = type_rational_approx
   )
   loglik_rspde <- rSPDE:::aux2_lme_CBrSPDE.matern.loglike(
     object = operators,
@@ -116,6 +119,8 @@ compare_likelihoods <- function(alpha, kappa, tau, sigma_e) {
     theta = log(c(sigma_e, 1 / tau, kappa)),
     alpha = alpha,
     m = m,
+    type_rational_approx = type_rational_approx,
+    type_interp = type_interp,
     BC = BC
   ))
 

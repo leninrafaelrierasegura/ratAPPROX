@@ -384,11 +384,13 @@ tau_ref &lt;- sqrt(gamma(nu_ref) /
 sigma_e_ref &lt;- 0.5
 m &lt;- 2
 BC &lt;- 0
+type_rational_approx &lt;- &quot;chebfun&quot;
+type_interp &lt;- &quot;spline&quot;
 
 sim_operator &lt;- rSPDE::matern.operators(
   alpha = alpha_ref, kappa = kappa_ref, tau = tau_ref,
   graph = graph_fem, m = m, parameterization = &quot;spde&quot;,
-  type = &quot;covariance&quot;, type_rational_approximation = &quot;chebfun&quot;
+  type = &quot;covariance&quot;, type_rational_approximation = type_rational_approx
 )
 
 obs_per_edge &lt;- 20
@@ -410,8 +412,10 @@ graph_rat$add_observations(
 <h2>Evaluate the parameter grid</h2>
 <p>The grid varies alpha, kappa, tau, and the measurement-error standard
 deviation sigma_e while holding the approximation order and FEM mesh
-fixed. Both approximations use the Chebfun method for fractional alpha.
-The likelihoods use no fixed effects.</p>
+fixed. Both approximations use the method selected in
+<code>type_rational_approx</code> for fractional alpha.
+<code>type_interp</code> controls interpolation for the rational
+likelihood. The likelihoods use no fixed effects.</p>
 <p>In the original graph_lme comparison, alpha = 1 and alpha = 2 use WM1
 and WM2 on graph_rat, respectively. Here, rat_loglikelihood evaluates
 those integer cases on graph_rat. The rSPDE likelihood uses graph_fem
@@ -430,7 +434,7 @@ compare_likelihoods &lt;- function(alpha, kappa, tau, sigma_e) {
   operators &lt;- rSPDE::matern.operators(
     alpha = alpha, kappa = kappa, tau = tau,
     graph = graph_fem, m = m, parameterization = &quot;spde&quot;,
-    type = &quot;covariance&quot;, type_rational_approximation = &quot;chebfun&quot;
+    type = &quot;covariance&quot;, type_rational_approximation = type_rational_approx
   )
   loglik_rspde &lt;- rSPDE:::aux2_lme_CBrSPDE.matern.loglike(
     object = operators,
@@ -447,6 +451,8 @@ compare_likelihoods &lt;- function(alpha, kappa, tau, sigma_e) {
     theta = log(c(sigma_e, 1 / tau, kappa)),
     alpha = alpha,
     m = m,
+    type_rational_approx = type_rational_approx,
+    type_interp = type_interp,
     BC = BC
   ))
 

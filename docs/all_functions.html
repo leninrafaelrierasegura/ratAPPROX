@@ -2145,63 +2145,71 @@ i=1,\dots,m.
 <span id="cb14-5"><a href="#cb14-5" tabindex="-1"></a>                                            sigma_e,</span>
 <span id="cb14-6"><a href="#cb14-6" tabindex="-1"></a>                                            alpha,</span>
 <span id="cb14-7"><a href="#cb14-7" tabindex="-1"></a>                                            m,</span>
-<span id="cb14-8"><a href="#cb14-8" tabindex="-1"></a>                                            Y){</span>
-<span id="cb14-9"><a href="#cb14-9" tabindex="-1"></a>  n <span class="ot">&lt;-</span> <span class="fu">length</span>(Y)</span>
-<span id="cb14-10"><a href="#cb14-10" tabindex="-1"></a>  Q_and_A <span class="ot">&lt;-</span> <span class="fu">rat_covariance</span>(</span>
-<span id="cb14-11"><a href="#cb14-11" tabindex="-1"></a>      <span class="at">graph =</span> graph, </span>
-<span id="cb14-12"><a href="#cb14-12" tabindex="-1"></a>      <span class="at">kappa =</span> kappa, </span>
-<span id="cb14-13"><a href="#cb14-13" tabindex="-1"></a>      <span class="at">tau =</span> tau, </span>
-<span id="cb14-14"><a href="#cb14-14" tabindex="-1"></a>      <span class="at">alpha =</span> alpha, </span>
-<span id="cb14-15"><a href="#cb14-15" tabindex="-1"></a>      <span class="at">m =</span> m, </span>
-<span id="cb14-16"><a href="#cb14-16" tabindex="-1"></a>      <span class="at">build_cov =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb14-17"><a href="#cb14-17" tabindex="-1"></a>  </span>
-<span id="cb14-18"><a href="#cb14-18" tabindex="-1"></a>  AT_Ut <span class="ot">&lt;-</span> Q_and_A<span class="sc">$</span>A</span>
-<span id="cb14-19"><a href="#cb14-19" tabindex="-1"></a>  </span>
-<span id="cb14-20"><a href="#cb14-20" tabindex="-1"></a>  Q <span class="ot">&lt;-</span> Q_and_A<span class="sc">$</span>Q</span>
-<span id="cb14-21"><a href="#cb14-21" tabindex="-1"></a>  L <span class="ot">&lt;-</span> <span class="fu">chol</span>(Q)</span>
-<span id="cb14-22"><a href="#cb14-22" tabindex="-1"></a>  </span>
-<span id="cb14-23"><a href="#cb14-23" tabindex="-1"></a>  Qp <span class="ot">&lt;-</span> Q <span class="sc">+</span> <span class="dv">1</span><span class="sc">/</span>sigma_e<span class="sc">^</span><span class="dv">2</span> <span class="sc">*</span> <span class="fu">t</span>(AT_Ut) <span class="sc">%*%</span> AT_Ut</span>
-<span id="cb14-24"><a href="#cb14-24" tabindex="-1"></a>  Lp <span class="ot">&lt;-</span> <span class="fu">chol</span>(Qp)</span>
-<span id="cb14-25"><a href="#cb14-25" tabindex="-1"></a>  </span>
-<span id="cb14-26"><a href="#cb14-26" tabindex="-1"></a>  mu <span class="ot">&lt;-</span> <span class="dv">1</span><span class="sc">/</span>sigma_e<span class="sc">^</span><span class="dv">2</span> <span class="sc">*</span> <span class="fu">solve</span>(Qp, <span class="fu">t</span>(AT_Ut) <span class="sc">%*%</span> Y)</span>
-<span id="cb14-27"><a href="#cb14-27" tabindex="-1"></a>    </span>
-<span id="cb14-28"><a href="#cb14-28" tabindex="-1"></a>    loglik <span class="ot">&lt;-</span> <span class="fu">sum</span>(<span class="fu">log</span>(<span class="fu">diag</span>(L))) <span class="sc">-</span></span>
-<span id="cb14-29"><a href="#cb14-29" tabindex="-1"></a>      n<span class="sc">*</span><span class="fu">log</span>(sigma_e) <span class="sc">-</span></span>
-<span id="cb14-30"><a href="#cb14-30" tabindex="-1"></a>      <span class="fu">sum</span>(<span class="fu">log</span>(<span class="fu">diag</span>(Lp))) <span class="sc">-</span></span>
-<span id="cb14-31"><a href="#cb14-31" tabindex="-1"></a>      <span class="fl">0.5</span><span class="sc">/</span>sigma_e<span class="sc">^</span><span class="dv">2</span> <span class="sc">*</span> <span class="fu">t</span>(Y) <span class="sc">%*%</span> Y <span class="sc">+</span></span>
-<span id="cb14-32"><a href="#cb14-32" tabindex="-1"></a>      <span class="fl">0.5</span> <span class="sc">*</span> <span class="fu">t</span>(mu) <span class="sc">%*%</span> Qp <span class="sc">%*%</span> mu <span class="sc">-</span></span>
-<span id="cb14-33"><a href="#cb14-33" tabindex="-1"></a>          <span class="fl">0.5</span> <span class="sc">*</span> n <span class="sc">*</span> <span class="fu">log</span>(<span class="dv">2</span><span class="sc">*</span>pi)</span>
-<span id="cb14-34"><a href="#cb14-34" tabindex="-1"></a>    </span>
-<span id="cb14-35"><a href="#cb14-35" tabindex="-1"></a>    <span class="fu">return</span>(loglik)</span>
-<span id="cb14-36"><a href="#cb14-36" tabindex="-1"></a>}</span></code></pre></div>
+<span id="cb14-8"><a href="#cb14-8" tabindex="-1"></a>                                            <span class="at">type_rational_approx =</span> <span class="st">&quot;chebfun&quot;</span>,</span>
+<span id="cb14-9"><a href="#cb14-9" tabindex="-1"></a>                                            <span class="at">type_interp =</span> <span class="st">&quot;spline&quot;</span>,</span>
+<span id="cb14-10"><a href="#cb14-10" tabindex="-1"></a>                                            Y){</span>
+<span id="cb14-11"><a href="#cb14-11" tabindex="-1"></a>  n <span class="ot">&lt;-</span> <span class="fu">length</span>(Y)</span>
+<span id="cb14-12"><a href="#cb14-12" tabindex="-1"></a>  Q_and_A <span class="ot">&lt;-</span> <span class="fu">rat_covariance</span>(</span>
+<span id="cb14-13"><a href="#cb14-13" tabindex="-1"></a>      <span class="at">graph =</span> graph, </span>
+<span id="cb14-14"><a href="#cb14-14" tabindex="-1"></a>      <span class="at">kappa =</span> kappa, </span>
+<span id="cb14-15"><a href="#cb14-15" tabindex="-1"></a>      <span class="at">tau =</span> tau, </span>
+<span id="cb14-16"><a href="#cb14-16" tabindex="-1"></a>      <span class="at">alpha =</span> alpha, </span>
+<span id="cb14-17"><a href="#cb14-17" tabindex="-1"></a>      <span class="at">m =</span> m, </span>
+<span id="cb14-18"><a href="#cb14-18" tabindex="-1"></a>      <span class="at">type_rational_approx =</span> type_rational_approx,</span>
+<span id="cb14-19"><a href="#cb14-19" tabindex="-1"></a>      <span class="at">type_interp =</span> type_interp,</span>
+<span id="cb14-20"><a href="#cb14-20" tabindex="-1"></a>      <span class="at">build_cov =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb14-21"><a href="#cb14-21" tabindex="-1"></a>  </span>
+<span id="cb14-22"><a href="#cb14-22" tabindex="-1"></a>  AT_Ut <span class="ot">&lt;-</span> Q_and_A<span class="sc">$</span>A</span>
+<span id="cb14-23"><a href="#cb14-23" tabindex="-1"></a>  </span>
+<span id="cb14-24"><a href="#cb14-24" tabindex="-1"></a>  Q <span class="ot">&lt;-</span> Q_and_A<span class="sc">$</span>Q</span>
+<span id="cb14-25"><a href="#cb14-25" tabindex="-1"></a>  L <span class="ot">&lt;-</span> <span class="fu">chol</span>(Q)</span>
+<span id="cb14-26"><a href="#cb14-26" tabindex="-1"></a>  </span>
+<span id="cb14-27"><a href="#cb14-27" tabindex="-1"></a>  Qp <span class="ot">&lt;-</span> Q <span class="sc">+</span> <span class="dv">1</span><span class="sc">/</span>sigma_e<span class="sc">^</span><span class="dv">2</span> <span class="sc">*</span> <span class="fu">t</span>(AT_Ut) <span class="sc">%*%</span> AT_Ut</span>
+<span id="cb14-28"><a href="#cb14-28" tabindex="-1"></a>  Lp <span class="ot">&lt;-</span> <span class="fu">chol</span>(Qp)</span>
+<span id="cb14-29"><a href="#cb14-29" tabindex="-1"></a>  </span>
+<span id="cb14-30"><a href="#cb14-30" tabindex="-1"></a>  mu <span class="ot">&lt;-</span> <span class="dv">1</span><span class="sc">/</span>sigma_e<span class="sc">^</span><span class="dv">2</span> <span class="sc">*</span> <span class="fu">solve</span>(Qp, <span class="fu">t</span>(AT_Ut) <span class="sc">%*%</span> Y)</span>
+<span id="cb14-31"><a href="#cb14-31" tabindex="-1"></a>    </span>
+<span id="cb14-32"><a href="#cb14-32" tabindex="-1"></a>    loglik <span class="ot">&lt;-</span> <span class="fu">sum</span>(<span class="fu">log</span>(<span class="fu">diag</span>(L))) <span class="sc">-</span></span>
+<span id="cb14-33"><a href="#cb14-33" tabindex="-1"></a>      n<span class="sc">*</span><span class="fu">log</span>(sigma_e) <span class="sc">-</span></span>
+<span id="cb14-34"><a href="#cb14-34" tabindex="-1"></a>      <span class="fu">sum</span>(<span class="fu">log</span>(<span class="fu">diag</span>(Lp))) <span class="sc">-</span></span>
+<span id="cb14-35"><a href="#cb14-35" tabindex="-1"></a>      <span class="fl">0.5</span><span class="sc">/</span>sigma_e<span class="sc">^</span><span class="dv">2</span> <span class="sc">*</span> <span class="fu">t</span>(Y) <span class="sc">%*%</span> Y <span class="sc">+</span></span>
+<span id="cb14-36"><a href="#cb14-36" tabindex="-1"></a>      <span class="fl">0.5</span> <span class="sc">*</span> <span class="fu">t</span>(mu) <span class="sc">%*%</span> Qp <span class="sc">%*%</span> mu <span class="sc">-</span></span>
+<span id="cb14-37"><a href="#cb14-37" tabindex="-1"></a>          <span class="fl">0.5</span> <span class="sc">*</span> n <span class="sc">*</span> <span class="fu">log</span>(<span class="dv">2</span><span class="sc">*</span>pi)</span>
+<span id="cb14-38"><a href="#cb14-38" tabindex="-1"></a>    </span>
+<span id="cb14-39"><a href="#cb14-39" tabindex="-1"></a>    <span class="fu">return</span>(loglik)</span>
+<span id="cb14-40"><a href="#cb14-40" tabindex="-1"></a>}</span></code></pre></div>
 <div class="sourceCode" id="cb15"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" tabindex="-1"></a>rat_loglikelihood <span class="ot">&lt;-</span> <span class="cf">function</span>(graph,</span>
 <span id="cb15-2"><a href="#cb15-2" tabindex="-1"></a>                              theta,</span>
 <span id="cb15-3"><a href="#cb15-3" tabindex="-1"></a>                              alpha,</span>
 <span id="cb15-4"><a href="#cb15-4" tabindex="-1"></a>                              m,</span>
-<span id="cb15-5"><a href="#cb15-5" tabindex="-1"></a>                              <span class="at">BC =</span> <span class="dv">0</span>){</span>
-<span id="cb15-6"><a href="#cb15-6" tabindex="-1"></a>  </span>
-<span id="cb15-7"><a href="#cb15-7" tabindex="-1"></a>  kappa <span class="ot">=</span> <span class="fu">exp</span>(theta[<span class="dv">3</span>])</span>
-<span id="cb15-8"><a href="#cb15-8" tabindex="-1"></a>  sigma_e <span class="ot">&lt;-</span> <span class="fu">exp</span>(theta[<span class="dv">1</span>])</span>
-<span id="cb15-9"><a href="#cb15-9" tabindex="-1"></a>  reciprocal_tau <span class="ot">&lt;-</span> <span class="fu">exp</span>(theta[<span class="dv">2</span>])</span>
-<span id="cb15-10"><a href="#cb15-10" tabindex="-1"></a>  tau <span class="ot">&lt;-</span> <span class="dv">1</span><span class="sc">/</span>reciprocal_tau</span>
-<span id="cb15-11"><a href="#cb15-11" tabindex="-1"></a>  </span>
-<span id="cb15-12"><a href="#cb15-12" tabindex="-1"></a>  graph<span class="sc">$</span><span class="fu">observation_to_vertex</span>()</span>
-<span id="cb15-13"><a href="#cb15-13" tabindex="-1"></a>  data <span class="ot">&lt;-</span> graph<span class="sc">$</span><span class="fu">get_data</span>()</span>
-<span id="cb15-14"><a href="#cb15-14" tabindex="-1"></a>  Y <span class="ot">&lt;-</span> data<span class="sc">$</span>y</span>
-<span id="cb15-15"><a href="#cb15-15" tabindex="-1"></a>  </span>
-<span id="cb15-16"><a href="#cb15-16" tabindex="-1"></a>  <span class="cf">if</span>(alpha <span class="sc">&lt;=</span> <span class="fl">0.5</span> <span class="sc">||</span> alpha <span class="sc">&gt;</span> <span class="dv">3</span>){</span>
-<span id="cb15-17"><a href="#cb15-17" tabindex="-1"></a>    <span class="fu">stop</span>(<span class="st">&quot;alpha = &quot;</span>, alpha, <span class="st">&quot;, alpha should be in (0.5,3]&quot;</span>)</span>
-<span id="cb15-18"><a href="#cb15-18" tabindex="-1"></a>  }</span>
-<span id="cb15-19"><a href="#cb15-19" tabindex="-1"></a>  <span class="cf">else</span> <span class="cf">if</span>(alpha <span class="sc">&gt;</span> <span class="fl">0.5</span> <span class="sc">&amp;&amp;</span> alpha <span class="sc">&lt;=</span> <span class="dv">3</span>){</span>
-<span id="cb15-20"><a href="#cb15-20" tabindex="-1"></a>    <span class="fu">return</span>(<span class="fu">lazy_likelihood_alpha_rat</span>(<span class="at">graph =</span> graph, </span>
-<span id="cb15-21"><a href="#cb15-21" tabindex="-1"></a>                                     <span class="at">kappa =</span> kappa, </span>
-<span id="cb15-22"><a href="#cb15-22" tabindex="-1"></a>                                     <span class="at">tau =</span> tau, </span>
-<span id="cb15-23"><a href="#cb15-23" tabindex="-1"></a>                                     <span class="at">sigma_e =</span> sigma_e, </span>
-<span id="cb15-24"><a href="#cb15-24" tabindex="-1"></a>                                     <span class="at">alpha =</span> alpha, </span>
-<span id="cb15-25"><a href="#cb15-25" tabindex="-1"></a>                                     <span class="at">m =</span> m, </span>
-<span id="cb15-26"><a href="#cb15-26" tabindex="-1"></a>                                     <span class="at">Y =</span> Y))</span>
-<span id="cb15-27"><a href="#cb15-27" tabindex="-1"></a>  }</span>
-<span id="cb15-28"><a href="#cb15-28" tabindex="-1"></a>}</span></code></pre></div>
+<span id="cb15-5"><a href="#cb15-5" tabindex="-1"></a>                              <span class="at">type_rational_approx =</span> <span class="st">&quot;chebfun&quot;</span>,</span>
+<span id="cb15-6"><a href="#cb15-6" tabindex="-1"></a>                              <span class="at">type_interp =</span> <span class="st">&quot;spline&quot;</span>,</span>
+<span id="cb15-7"><a href="#cb15-7" tabindex="-1"></a>                              <span class="at">BC =</span> <span class="dv">0</span>){</span>
+<span id="cb15-8"><a href="#cb15-8" tabindex="-1"></a>  </span>
+<span id="cb15-9"><a href="#cb15-9" tabindex="-1"></a>  kappa <span class="ot">=</span> <span class="fu">exp</span>(theta[<span class="dv">3</span>])</span>
+<span id="cb15-10"><a href="#cb15-10" tabindex="-1"></a>  sigma_e <span class="ot">&lt;-</span> <span class="fu">exp</span>(theta[<span class="dv">1</span>])</span>
+<span id="cb15-11"><a href="#cb15-11" tabindex="-1"></a>  reciprocal_tau <span class="ot">&lt;-</span> <span class="fu">exp</span>(theta[<span class="dv">2</span>])</span>
+<span id="cb15-12"><a href="#cb15-12" tabindex="-1"></a>  tau <span class="ot">&lt;-</span> <span class="dv">1</span><span class="sc">/</span>reciprocal_tau</span>
+<span id="cb15-13"><a href="#cb15-13" tabindex="-1"></a>  </span>
+<span id="cb15-14"><a href="#cb15-14" tabindex="-1"></a>  graph<span class="sc">$</span><span class="fu">observation_to_vertex</span>()</span>
+<span id="cb15-15"><a href="#cb15-15" tabindex="-1"></a>  data <span class="ot">&lt;-</span> graph<span class="sc">$</span><span class="fu">get_data</span>()</span>
+<span id="cb15-16"><a href="#cb15-16" tabindex="-1"></a>  Y <span class="ot">&lt;-</span> data<span class="sc">$</span>y</span>
+<span id="cb15-17"><a href="#cb15-17" tabindex="-1"></a>  </span>
+<span id="cb15-18"><a href="#cb15-18" tabindex="-1"></a>  <span class="cf">if</span>(alpha <span class="sc">&lt;=</span> <span class="fl">0.5</span> <span class="sc">||</span> alpha <span class="sc">&gt;</span> <span class="dv">3</span>){</span>
+<span id="cb15-19"><a href="#cb15-19" tabindex="-1"></a>    <span class="fu">stop</span>(<span class="st">&quot;alpha = &quot;</span>, alpha, <span class="st">&quot;, alpha should be in (0.5,3]&quot;</span>)</span>
+<span id="cb15-20"><a href="#cb15-20" tabindex="-1"></a>  }</span>
+<span id="cb15-21"><a href="#cb15-21" tabindex="-1"></a>  <span class="cf">else</span> <span class="cf">if</span>(alpha <span class="sc">&gt;</span> <span class="fl">0.5</span> <span class="sc">&amp;&amp;</span> alpha <span class="sc">&lt;=</span> <span class="dv">3</span>){</span>
+<span id="cb15-22"><a href="#cb15-22" tabindex="-1"></a>    <span class="fu">return</span>(<span class="fu">lazy_likelihood_alpha_rat</span>(<span class="at">graph =</span> graph, </span>
+<span id="cb15-23"><a href="#cb15-23" tabindex="-1"></a>                                     <span class="at">kappa =</span> kappa, </span>
+<span id="cb15-24"><a href="#cb15-24" tabindex="-1"></a>                                     <span class="at">tau =</span> tau, </span>
+<span id="cb15-25"><a href="#cb15-25" tabindex="-1"></a>                                     <span class="at">sigma_e =</span> sigma_e, </span>
+<span id="cb15-26"><a href="#cb15-26" tabindex="-1"></a>                                     <span class="at">alpha =</span> alpha, </span>
+<span id="cb15-27"><a href="#cb15-27" tabindex="-1"></a>                                     <span class="at">m =</span> m, </span>
+<span id="cb15-28"><a href="#cb15-28" tabindex="-1"></a>                                     <span class="at">type_rational_approx =</span> type_rational_approx,</span>
+<span id="cb15-29"><a href="#cb15-29" tabindex="-1"></a>                                     <span class="at">type_interp =</span> type_interp,</span>
+<span id="cb15-30"><a href="#cb15-30" tabindex="-1"></a>                                     <span class="at">Y =</span> Y))</span>
+<span id="cb15-31"><a href="#cb15-31" tabindex="-1"></a>  }</span>
+<span id="cb15-32"><a href="#cb15-32" tabindex="-1"></a>}</span></code></pre></div>
 <div class="sourceCode" id="cb16"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" tabindex="-1"></a>FEM_loglikelihood <span class="ot">&lt;-</span> <span class="cf">function</span>(object, y, X_cov, repl, A_list, sigma_e, beta_cov) {</span>
 <span id="cb16-2"><a href="#cb16-2" tabindex="-1"></a>  m <span class="ot">&lt;-</span> object<span class="sc">$</span>m</span>
 <span id="cb16-3"><a href="#cb16-3" tabindex="-1"></a></span>
