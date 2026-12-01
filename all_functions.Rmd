@@ -2491,6 +2491,74 @@ rat_covariance <- function(graph,
 }
 ```
 
+```{r}
+rat_covariance_unified <- function(graph,
+                                   kappa,
+                                   tau,
+                                   alpha,
+                                   m,
+                                   type_rational_approx = "chebfun",
+                                   type_interp = "spline",
+                                   build_cov = TRUE) {
+  if (!inherits(graph, "metric_graph")) {
+    stop("graph must be a metric_graph object")
+  }
+  if (!is.numeric(alpha) || is.complex(alpha) || length(alpha) != 1L ||
+      !is.finite(alpha) || alpha <= 0.5 || alpha > 3) {
+    stop("alpha must be in (0.5, 3]")
+  }
+  if (!is.logical(build_cov) || length(build_cov) != 1L || is.na(build_cov)) {
+    stop("build_cov must be TRUE or FALSE")
+  }
+
+  Qraw <- MetricGraph::spde_precision(
+    kappa = kappa,
+    tau = tau,
+    alpha = alpha,
+    graph = graph,
+    BC = 0,
+    build = TRUE,
+    m = m,
+    type_rational_approx = type_rational_approx,
+    type_interp = type_interp
+  )
+
+  if (alpha == 1) {
+    Q <- Qraw
+    A <- graph$.__enclos_env__$private$A()
+  } else {
+    integer_alpha <- alpha == floor(alpha)
+    # Integer setups are keyed by order and fractional templates by interval.
+    constraint_key <- if (integer_alpha) {
+      paste0("alpha", alpha)
+    } else {
+      paste0("alpha", floor(alpha), ceiling(alpha))
+    }
+    if (is.null(graph$constraints[[constraint_key]])) {
+      graph$build_constraints(alpha = alpha)
+    }
+    setup <- graph$constraints[[constraint_key]]
+
+    if (integer_alpha) {
+      Tc <- setup$Tc
+      A <- setup$A
+    } else {
+      Qraw <- Matrix::bdiag(Qraw)
+      Tc <- Matrix::bdiag(c(
+        list(setup$Tc_joint$Tc1), rep(list(setup$Tc_joint$Tc2), m)
+      ))
+      A <- cbind(setup$A$A1, do.call(cbind, rep(list(setup$A$A2), m)))
+    }
+    Q <- Tc %*% Qraw %*% t(Tc)
+  }
+
+  if (build_cov) {
+    return(A %*% solve(Q, t(A)))
+  }
+  list(A = A, Q = Q)
+}
+```
+
 
 ```{r}
 # comment

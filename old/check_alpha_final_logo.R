@@ -68,7 +68,7 @@ order <- data %>%
   rename(X = .coord_x, Y = .coord_y)
 
 
-Approx_Sigma <- rat_covariance(
+Approx_Sigma <- rat_covariance_unified(
   graph = graph, 
   kappa = kappa, 
   tau = tau, 
