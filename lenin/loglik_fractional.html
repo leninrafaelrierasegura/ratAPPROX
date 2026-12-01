@@ -398,11 +398,12 @@ capture.output(
 
 source(&quot;~/Desktop/ratAPPROX/all_functions.R&quot;)
 source(&quot;~/Desktop/ratAPPROX/matern_functions.R&quot;)</code></pre>
-<pre class="r"><code>devtools::load_all(&quot;~/Desktop/MetricGraph&quot;)</code></pre>
+<pre class="r"><code>#devtools::load_all(&quot;~/Desktop/MetricGraph&quot;)
+library(MetricGraph)</code></pre>
 <pre class="r"><code>library(Matrix)
 library(dplyr)
 library(rSPDE)
-source(&quot;~/Desktop/ratAPPROX/lenin/minimal_functions.R&quot;)</code></pre>
+#source(&quot;~/Desktop/ratAPPROX/lenin/minimal_functions.R&quot;)</code></pre>
 <pre class="r"><code>edge1 &lt;- rbind(c(0,0),c(1,0))
 edge2 &lt;- rbind(c(0,0),c(0,1))
 edge3 &lt;- rbind(c(0,1),c(-1,1))
@@ -416,7 +417,7 @@ graph_FEM &lt;- graph_initial$clone()
 
 graph_FEM$build_mesh(h = 0.01)
 
-alpha &lt;- 3
+alpha &lt;- 1
 nu &lt;- alpha - 1/2
 sigma &lt;- 1.3
 range &lt;- 0.1
@@ -471,7 +472,7 @@ fit &lt;- MetricGraph::graph_lme(y ~ -1,
                  model = model)
 
 fit$loglik</code></pre>
-<pre><code>## [1] -265.2309</code></pre>
+<pre><code>## [1] -290.1136</code></pre>
 <pre class="r"><code>sigma_e      = fit$coeff$measurement_error
 tau          = fit$coeff$random_effects[[&quot;tau&quot;]]
 kappa        = fit$coeff$random_effects[[&quot;kappa&quot;]]
@@ -487,7 +488,7 @@ loglik &lt;- rat_loglikelihood(graph = graph_rat,
 loglik</code></pre>
 <pre><code>## 1 x 1 Matrix of class &quot;dgeMatrix&quot;
 ##           [,1]
-## [1,] -267.2317</code></pre>
+## [1,] -290.1136</code></pre>
 <pre class="r"><code>data &lt;- graph_aux$get_data()
 #Y &lt;- data$y
 repl &lt;- data$.group
@@ -502,14 +503,27 @@ object &lt;- matern.operators(alpha = alpha,
 
 A_list &lt;- list()
 A_list[[&quot;1&quot;]] &lt;- do.call(cbind, rep(list(A), m+1))
-FEM_loglikelihood(object = object, 
-                  y = Y, 
-                  X_cov = matrix(0, nrow = 0, ncol = 0),
-                  repl = repl,
-                  A_list = A_list, 
-                  sigma_e = sigma_e, 
-                  beta_cov)</code></pre>
-<pre><code>## [1] -265.2309</code></pre>
+likelihood_args &lt;- list(
+  object = object,
+  y = Y,
+  X_cov = matrix(0, nrow = 0, ncol = 0),
+  repl = repl,
+  A_list = A_list,
+  sigma_e = sigma_e,
+  beta_cov = numeric(0)
+)
+
+loglik_fem &lt;- do.call(FEM_loglikelihood, likelihood_args)</code></pre>
+<pre><code>## Error: non-conformable matrix dimensions in .Arith.Csparse(e1, e2, .Generic, class. = &quot;dgCMatrix&quot;)</code></pre>
+<pre class="r"><code># The helper is internal to rSPDE, so access it with :::.
+loglik_rspde &lt;- do.call(rSPDE:::aux2_lme_CBrSPDE.matern.loglike, likelihood_args)</code></pre>
+<pre><code>## Error: non-conformable matrix dimensions in .Arith.Csparse(e1, e2, .Generic, class. = &quot;dgCMatrix&quot;)</code></pre>
+<pre class="r"><code>data.frame(
+  FEM_loglikelihood = loglik_fem,
+  rSPDE_loglikelihood = loglik_rspde,
+  difference = loglik_fem - loglik_rspde
+)</code></pre>
+<pre><code>## Error: object &#39;loglik_fem&#39; not found</code></pre>
 </div>
 
 

@@ -397,7 +397,8 @@ capture.output(
 
 source(&quot;~/Desktop/ratAPPROX/all_functions.R&quot;)
 source(&quot;~/Desktop/ratAPPROX/matern_functions.R&quot;)</code></pre>
-<pre class="r"><code>devtools::load_all(&quot;~/Desktop/MetricGraph&quot;)</code></pre>
+<pre class="r"><code>#devtools::load_all(&quot;~/Desktop/MetricGraph&quot;)
+library(MetricGraph)</code></pre>
 <pre class="r"><code>library(Matrix)
 library(dplyr)
 library(rSPDE)
@@ -470,16 +471,16 @@ graph$add_observations(data = df_data, normalized = TRUE)
                  model = list(type = &quot;WhittleMatern&quot;, alpha = 1))
 
 fit$loglik</code></pre>
-<pre><code>## [1] -125.6376</code></pre>
+<pre><code>## [1] -131.1277</code></pre>
 </div>
 <div id="loglikelihood-using-minimal-graph_lme-with-bridge-representation" class="section level1">
 <h1>Loglikelihood using minimal <code>graph_lme</code> with bridge
 representation</h1>
 <pre class="r"><code>fit &lt;- graph_lme_minimal(y ~ -1, graph=graph, BC = BC,
-                 model = list(type = &quot;WhittleMatern&quot;, alpha = 1, version = 1))
-
-fit$loglik</code></pre>
-<pre><code>## [1] -125.6376</code></pre>
+                 model = list(type = &quot;WhittleMatern&quot;, alpha = 1, version = 1))</code></pre>
+<pre><code>## Error in create_fix_vec_val(fixed_values): could not find function &quot;create_fix_vec_val&quot;</code></pre>
+<pre class="r"><code>fit$loglik</code></pre>
+<pre><code>## [1] -131.1277</code></pre>
 <pre class="r"><code>precomp_data &lt;- fit$precomp_data
 
 
@@ -492,7 +493,7 @@ eval_likelihood_alpha1(
   precomp_data = precomp_data,
   BC           = BC
 )</code></pre>
-<pre><code>## [1] -125.6376</code></pre>
+<pre><code>## Error in Matrix::sparseMatrix(i = i_all, j = j_all, x = x_all, dims = Q.list$dims): &#39;i&#39; and &#39;j&#39; must not contain NA</code></pre>
 <pre class="r"><code># precomp_data &lt;- naked_precompute_alpha1(graph,
 #                         data_name = &quot;y&quot;, 
 #                         manual_y = NULL,
@@ -508,7 +509,7 @@ naked_eval_likelihood_alpha1(
   precomp_data = precomp_data,
   BC           = BC
 )</code></pre>
-<pre><code>## [1] -125.6376</code></pre>
+<pre><code>## Error in Matrix::sparseMatrix(i = i_all, j = j_all, x = x_all, dims = Q.list$dims): &#39;i&#39; and &#39;j&#39; must not contain NA</code></pre>
 <pre class="r"><code>loglikelihoodForAlphaEqualOnePrecompute(theta =c(log(fit$coeff$measurement_error),
                                                  log(1/fit$coeff$random_effects[[&quot;tau&quot;]]),
                                                  log(fit$coeff$random_effects[[&quot;kappa&quot;]])), 
@@ -520,7 +521,7 @@ naked_eval_likelihood_alpha1(
                                                     repl =NULL, 
                                                     BC=BC, 
                                                     parameterization = &quot;spde&quot;) </code></pre>
-<pre><code>## [1] -125.6376</code></pre>
+<pre><code>## Error in Matrix::sparseMatrix(i = i_, j = j_, x = x_, dims = Q.list$dims): &#39;i&#39; and &#39;j&#39; must not contain NA</code></pre>
 <pre class="r"><code>sigma_e      = fit$coeff$measurement_error
 tau          = fit$coeff$random_effects[[&quot;tau&quot;]]
 kappa        = fit$coeff$random_effects[[&quot;kappa&quot;]]
@@ -579,28 +580,27 @@ for (e in seq_along(obs.edges)){
 }
 Qv_tilde &lt;- Qv + Reduce(`+`, aux_list1)
 
-Lv_tilde &lt;- chol(Qv_tilde)
-mu &lt;- solve(Qv_tilde, Reduce(`+`, aux_list2))
-
-loglik &lt;- loglik +
+Lv_tilde &lt;- chol(Qv_tilde)</code></pre>
+<pre><code>## Error in chol.default(Qv_tilde): &#39;a&#39; must be a square matrix</code></pre>
+<pre class="r"><code>mu &lt;- solve(Qv_tilde, Reduce(`+`, aux_list2))</code></pre>
+<pre><code>## Error in solve.default(Qv_tilde, Reduce(`+`, aux_list2)): &#39;a&#39; is 0-diml</code></pre>
+<pre class="r"><code>loglik &lt;- loglik +
   sum(log(diag(Lv))) - # this is 0.5*log|Qv|
   sum(log(diag(Lv_tilde))) + # this is -0.5*log|Qv_tilde|
   0.5 * t(mu) %*% Qv_tilde %*% mu -
-  0.5 * n * log(2*pi)
-
-loglik</code></pre>
-<pre><code>## 1 x 1 Matrix of class &quot;dgeMatrix&quot;
-##           [,1]
-## [1,] -125.6376</code></pre>
+  0.5 * n * log(2*pi)</code></pre>
+<pre><code>## Error in h(simpleError(msg, call)): error in evaluating the argument &#39;x&#39; in selecting a method for function &#39;diag&#39;: object &#39;Lv_tilde&#39; not found</code></pre>
+<pre class="r"><code>loglik</code></pre>
+<pre><code>## [1] 0</code></pre>
 </div>
 <div id="loglikelihood-using-minimal-graph_lme-with-no-bridge-representation" class="section level1">
 <h1>Loglikelihood using minimal <code>graph_lme</code> with no bridge
 representation</h1>
 <pre class="r"><code>fit &lt;- graph_lme_minimal_v2(y ~ -1, graph=graph, BC = BC,
-                         model = list(type = &quot;WhittleMatern&quot;, alpha = 1, version = 2))
-
-fit$loglik</code></pre>
-<pre><code>## [1] -125.6376</code></pre>
+                         model = list(type = &quot;WhittleMatern&quot;, alpha = 1, version = 2))</code></pre>
+<pre><code>## Error in create_fix_vec_val(fixed_values): could not find function &quot;create_fix_vec_val&quot;</code></pre>
+<pre class="r"><code>fit$loglik</code></pre>
+<pre><code>## [1] -131.1277</code></pre>
 </div>
 <div id="loglikelihood-using-loglikekihood-function-simplified-from-the-package" class="section level1">
 <h1>Loglikelihood using loglikekihood function (simplified) from the
@@ -627,7 +627,7 @@ eval_likelihood_alpha1_v2(theta = theta,
                           y = Y,
                           BC = BC,
                           parameterization = &quot;spde&quot;)</code></pre>
-<pre><code>## [1] -125.6376</code></pre>
+<pre><code>## [1] -131.1277</code></pre>
 </div>
 <div id="loglikelihood-using-loglikekihood-function-not-simplified-from-the-package" class="section level1">
 <h1>Loglikelihood using loglikekihood function (not simplified) from the
@@ -639,7 +639,7 @@ package</h1>
                           repl = NULL,
                           BC = BC,
                           parameterization = &quot;spde&quot;)</code></pre>
-<pre><code>## [1] -125.6376</code></pre>
+<pre><code>## [1] -131.1277</code></pre>
 </div>
 <div id="loglikelihood-using-my-implementation" class="section level1">
 <h1>Loglikelihood using my implementation</h1>
@@ -670,7 +670,7 @@ loglik &lt;- sum(log(diag(L))) -
 loglik</code></pre>
 <pre><code>## 1 x 1 Matrix of class &quot;dgeMatrix&quot;
 ##           [,1]
-## [1,] -125.6376</code></pre>
+## [1,] -131.1277</code></pre>
 </div>
 
 

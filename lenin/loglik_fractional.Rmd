@@ -60,7 +60,8 @@ source("~/Desktop/ratAPPROX/matern_functions.R")
 
 
 ```{r}
-devtools::load_all("~/Desktop/MetricGraph")
+#devtools::load_all("~/Desktop/MetricGraph")
+library(MetricGraph)
 ```
 
 
@@ -68,7 +69,7 @@ devtools::load_all("~/Desktop/MetricGraph")
 library(Matrix)
 library(dplyr)
 library(rSPDE)
-source("~/Desktop/ratAPPROX/lenin/minimal_functions.R")
+#source("~/Desktop/ratAPPROX/lenin/minimal_functions.R")
 ```
 
 
@@ -86,7 +87,7 @@ graph_FEM <- graph_initial$clone()
 
 graph_FEM$build_mesh(h = 0.01)
 
-alpha <- 3
+alpha <- 1
 nu <- alpha - 1/2
 sigma <- 1.3
 range <- 0.1
@@ -186,13 +187,25 @@ object <- matern.operators(alpha = alpha,
 
 A_list <- list()
 A_list[["1"]] <- do.call(cbind, rep(list(A), m+1))
-FEM_loglikelihood(object = object, 
-                  y = Y, 
-                  X_cov = matrix(0, nrow = 0, ncol = 0),
-                  repl = repl,
-                  A_list = A_list, 
-                  sigma_e = sigma_e, 
-                  beta_cov)
+likelihood_args <- list(
+  object = object,
+  y = Y,
+  X_cov = matrix(0, nrow = 0, ncol = 0),
+  repl = repl,
+  A_list = A_list,
+  sigma_e = sigma_e,
+  beta_cov = numeric(0)
+)
+
+loglik_fem <- do.call(FEM_loglikelihood, likelihood_args)
+# The helper is internal to rSPDE, so access it with :::.
+loglik_rspde <- do.call(rSPDE:::aux2_lme_CBrSPDE.matern.loglike, likelihood_args)
+
+data.frame(
+  FEM_loglikelihood = loglik_fem,
+  rSPDE_loglikelihood = loglik_rspde,
+  difference = loglik_fem - loglik_rspde
+)
 ```
 
 

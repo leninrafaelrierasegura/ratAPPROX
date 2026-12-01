@@ -58,7 +58,8 @@ source("~/Desktop/ratAPPROX/matern_functions.R")
 
 
 ```{r}
-devtools::load_all("~/Desktop/MetricGraph")
+#devtools::load_all("~/Desktop/MetricGraph")
+library(MetricGraph)
 ```
 
 
