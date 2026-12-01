@@ -1664,6 +1664,46 @@ lazy_likelihood_alpha_rat <- function(graph,
 
 
 ## -----------------------------------------------------------------------------------------------------------------------------------
+lazy_likelihood_alpha_rat_residual <- function(graph,
+                                               kappa,
+                                               tau,
+                                               sigma_e,
+                                               alpha,
+                                               m,
+                                               type_rational_approx = "chebfun",
+                                               type_interp = "spline",
+                                               Y) {
+  Q_and_A <- rat_covariance(
+    graph = graph,
+    kappa = kappa,
+    tau = tau,
+    alpha = alpha,
+    m = m,
+    type_rational_approx = type_rational_approx,
+    type_interp = type_interp,
+    build_cov = FALSE
+  )
+  A <- Q_and_A$A
+  Q <- Q_and_A$Q
+  n <- length(Y)
+  sigma_e_sq <- sigma_e^2
+
+  prior_factor <- Matrix::Cholesky(Q)
+  Qp <- Q + t(A) %*% A / sigma_e_sq
+  posterior_factor <- Matrix::Cholesky(Qp)
+  mu <- solve(posterior_factor, as.vector(t(A) %*% Y / sigma_e_sq), system = "A")
+
+  prior_ld <- c(determinant(prior_factor, logarithm = TRUE, sqrt = TRUE)$modulus)
+  posterior_ld <- c(determinant(posterior_factor, logarithm = TRUE, sqrt = TRUE)$modulus)
+  residual <- Y - A %*% mu
+  quadratic <- t(mu) %*% Q %*% mu + t(residual) %*% residual / sigma_e_sq
+
+  prior_ld - posterior_ld - n * log(sigma_e) -
+    0.5 * quadratic - 0.5 * n * log(2 * pi)
+}
+
+
+## -----------------------------------------------------------------------------------------------------------------------------------
 rat_loglikelihood <- function(graph,
                               theta,
                               alpha,
