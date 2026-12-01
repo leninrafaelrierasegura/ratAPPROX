@@ -71,7 +71,7 @@ obs <- as.data.frame(graph$get_data())
 mesh_order <- order(obs$mesh_row)
 
 # follows the observation order returned by graph$get_data()
-AQ <- rat_covariance(
+AQ <- rat_covariance_unified(
   graph = graph,
   kappa = kappa,
   tau = tau,

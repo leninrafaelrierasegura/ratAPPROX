@@ -1,0 +1,241 @@
+---
+title: "Fractional log-likelihood comparison with replicates and fixed effects"
+output: html_document
+---
+
+The rSPDE FEM likelihood and the rational graph likelihood use the same
+responses, replicate labels, fixed effects, and missing-data pattern. The
+parameter grid compares the two model representations at fixed parameters.
+A separate check supplies the same precision and observation matrices to
+both likelihoods to test their handling of the inputs.
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(message = FALSE)
+library(Matrix)
+library(MetricGraph)
+library(rSPDE)
+
+repo_root <- if (file.exists("all_functions.Rmd")) "." else ".."
+for (name in c("all_functions.Rmd", "matern_functions.Rmd")) {
+  script <- tempfile(fileext = ".R")
+  knitr::purl(file.path(repo_root, name), output = script, quiet = TRUE)
+  source(script, local = knitr::knit_global())
+}
+```
+
+## Simulate independent replicates
+
+Each replicate gets an independent latent field and measurement errors. The
+replicates share a midpoint on each edge and have different additional
+locations. The fixed effects are an intercept and one continuous covariate.
+Both likelihoods evaluate them at the simulated coefficients.
+
+```{r simulate-data}
+set.seed(1982)
+
+theta_arc <- seq(pi, 3 * pi / 2, length.out = 20)
+edges <- list(
+  rbind(c(0, 0), c(1, 0)),
+  rbind(c(0, 0), c(0, 1)),
+  rbind(c(0, 1), c(-1, 1)),
+  cbind(sin(theta_arc), 1 + cos(theta_arc))
+)
+graph_rat <- metric_graph$new(edges = edges)
+graph_fem <- graph_rat$clone()
+graph_fem$build_mesh(h = 0.001)
+
+alpha_ref <- 1.7
+nu_ref <- alpha_ref - 0.5
+kappa_ref <- sqrt(8 * nu_ref) / 0.1
+tau_ref <- sqrt(gamma(nu_ref) /
+  (1.3^2 * kappa_ref^(2 * nu_ref) * sqrt(4 * pi) * gamma(nu_ref + 0.5)))
+sigma_e_ref <- 0.5
+m <- 2L
+type_rational_approx <- "chebfun"
+type_interp <- "spline"
+beta_cov <- c(intercept = 0.7, x = -0.5)
+
+sim_operator <- rSPDE::matern.operators(
+  alpha = alpha_ref, kappa = kappa_ref, tau = tau_ref,
+  graph = graph_fem, m = m, parameterization = "spde",
+  type = "covariance", type_rational_approximation = type_rational_approx
+)
+
+simulate_replicate <- function(group, points_per_edge) {
+  locations <- cbind(
+    rep(seq_len(graph_fem$nE), each = points_per_edge),
+    unlist(lapply(seq_len(graph_fem$nE), function(edge) {
+      c(0.5, runif(points_per_edge - 1L, 0.05, 0.95))
+    }))
+  )
+  A <- graph_fem$fem_basis(locations)
+  x <- runif(nrow(A), -1, 1)
+  y <- as.numeric(A %*% simulate(sim_operator)) +
+    beta_cov[["intercept"]] + beta_cov[["x"]] * x +
+    rnorm(nrow(A), sd = sigma_e_ref)
+  y[sample.int(length(y), floor(0.15 * length(y)))] <- NA_real_
+  data.frame(
+    replicate = group, edge_number = locations[, 1],
+    distance_on_edge = locations[, 2], x = x, y = y
+  )
+}
+
+sim_data <- rbind(
+  simulate_replicate("A", 8L),
+  simulate_replicate("B", 6L),
+  simulate_replicate("C", 5L)
+)
+sim_data$obs_id <- seq_len(nrow(sim_data))
+graph_rat$add_observations(data = sim_data, group = "replicate", normalized = TRUE)
+graph_rat$observation_to_vertex()
+
+# The graph can reorder the rows while inserting vertices. Use the observation
+# IDs to recover the matching coordinates on the original FEM graph.
+data <- graph_rat$get_data(drop_all_na = FALSE)
+stopifnot(identical(sort(data$obs_id), sim_data$obs_id))
+Y <- data$y
+repl <- data$.group
+X_cov <- cbind(intercept = 1, x = data$x)
+original_locations <- sim_data[data$obs_id, c("edge_number", "distance_on_edge")]
+A_fem <- graph_fem$fem_basis(as.matrix(original_locations))
+observed_rows <- which(!is.na(Y))
+
+replicate_summary <- aggregate(
+  cbind(total = rep(1L, length(Y)), observed = as.integer(!is.na(Y)),
+        missing = as.integer(is.na(Y))),
+  by = list(replicate = repl), FUN = sum
+)
+knitr::kable(replicate_summary, caption = "Responses by replicate")
+```
+
+## Evaluate the parameter grid
+
+Each row compares the FEM and rational graph log-likelihoods. The rSPDE helper
+receives one FEM observation matrix per replicate, with rows corresponding to
+observed responses. The rational function builds the replicate-specific
+matrices from the prepared graph and drops the missing responses internally.
+
+```{r compare-likelihoods}
+parameter_grid <- expand.grid(
+  alpha = c(0.9, 1, alpha_ref, 2, 2.3),
+  kappa = kappa_ref * c(0.8, 1, 1.2),
+  tau = tau_ref * c(0.8, 1, 1.2),
+  sigma_e = sigma_e_ref * c(0.8, 1, 1.2),
+  KEEP.OUT.ATTRS = FALSE
+)
+
+observation_lists <- function(A, rows) {
+  lapply(split(rows, repl[rows]), function(i) A[i, , drop = FALSE])
+}
+A_fem_integer <- observation_lists(A_fem, observed_rows)
+A_fem_fractional <- lapply(A_fem_integer, function(A) {
+  do.call(cbind, rep(list(A), m + 1L))
+})
+
+rspde_loglik <- function(object, A_list, sigma_e) {
+  rSPDE:::aux2_lme_CBrSPDE.matern.loglike(
+    object = object, y = Y, X_cov = X_cov, repl = repl,
+    A_list = A_list, sigma_e = sigma_e, beta_cov = beta_cov
+  )
+}
+
+rat_loglik <- function(alpha, kappa, tau, sigma_e, A_list = NULL) {
+  lazy_likelihood_alpha_rat_lme(
+    graph = graph_rat, kappa = kappa, tau = tau, sigma_e = sigma_e,
+    alpha = alpha, m = m, type_rational_approx = type_rational_approx,
+    type_interp = type_interp, Y = Y, X_cov = X_cov, repl = repl,
+    beta_cov = beta_cov, A_list = A_list
+  )
+}
+
+compare_likelihoods <- function(alpha, kappa, tau, sigma_e) {
+  operators <- rSPDE::matern.operators(
+    alpha = alpha, kappa = kappa, tau = tau,
+    graph = graph_fem, m = m, parameterization = "spde",
+    type = "covariance", type_rational_approximation = type_rational_approx
+  )
+  A_list <- if (alpha %% 1 == 0) A_fem_integer else A_fem_fractional
+  c(
+    rSPDE_loglikelihood = rspde_loglik(operators, A_list, sigma_e),
+    rat_loglikelihood = rat_loglik(alpha, kappa, tau, sigma_e)
+  )
+}
+
+likelihoods <- t(mapply(
+  compare_likelihoods, parameter_grid$alpha, parameter_grid$kappa,
+  parameter_grid$tau, parameter_grid$sigma_e
+))
+results <- cbind(parameter_grid, as.data.frame(likelihoods))
+results$rat_minus_rSPDE <- results$rat_loglikelihood - results$rSPDE_loglikelihood
+stopifnot(all(is.finite(as.matrix(results))))
+```
+
+## Fractional alpha results
+
+```{r show-fractional-results}
+integer_alpha <- results$alpha %in% c(1, 2)
+fractional_results <- results[!integer_alpha, ]
+max_difference <- aggregate(
+  abs(fractional_results["rat_minus_rSPDE"]),
+  by = list(alpha = fractional_results$alpha),
+  FUN = max
+)
+knitr::kable(max_difference, caption = "Maximum absolute differences by fractional alpha")
+knitr::kable(fractional_results, digits = 8, row.names = FALSE,
+             caption = "Log-likelihoods on the fractional parameter grid")
+```
+
+## Alpha 1 and 2 results
+
+```{r show-integer-results}
+integer_results <- results[integer_alpha, ]
+knitr::kable(integer_results, digits = 8, row.names = FALSE,
+             caption = "Log-likelihoods on the integer parameter grid")
+```
+
+## Check the observation matrices at fixed parameters
+
+For each alpha, both likelihood functions receive the rational graph precision.
+The comparisons exercise the implicit graph map, explicit observation matrices
+with all response rows, and explicit matrices with only observed rows. The
+custom test scales the observation matrix for replicate B by 1.2 in both
+functions and checks that this changes the likelihood.
+
+```{r check-observation-matrices}
+check_observation_matrices <- function(alpha) {
+  matrices <- rat_covariance_unified(
+    graph = graph_rat, kappa = kappa_ref, tau = tau_ref, alpha = alpha,
+    m = m, type_rational_approx = type_rational_approx, type_interp = type_interp,
+    build_cov = FALSE
+  )
+  A <- matrices$A[data$.loc_idx, , drop = FALSE]
+  A_full <- observation_lists(A, seq_along(Y))
+  A_observed <- observation_lists(A, observed_rows)
+  A_custom <- A_observed
+  A_custom[["B"]] <- 1.2 * A_custom[["B"]]
+  object <- list(Q = matrices$Q, m = m)
+
+  expected <- rspde_loglik(object, A_observed, sigma_e_ref)
+  expected_custom <- rspde_loglik(object, A_custom, sigma_e_ref)
+  implicit <- rat_loglik(alpha, kappa_ref, tau_ref, sigma_e_ref)
+  full <- rat_loglik(alpha, kappa_ref, tau_ref, sigma_e_ref, A_full)
+  observed <- rat_loglik(alpha, kappa_ref, tau_ref, sigma_e_ref, A_observed)
+  custom <- rat_loglik(alpha, kappa_ref, tau_ref, sigma_e_ref, A_custom)
+
+  data.frame(
+    alpha = alpha,
+    graph_map_minus_rSPDE = implicit - expected,
+    full_list_minus_rSPDE = full - expected,
+    observed_list_minus_rSPDE = observed - expected,
+    custom_list_minus_rSPDE = custom - expected_custom,
+    custom_minus_graph_map = custom - implicit
+  )
+}
+
+matrix_checks <- do.call(rbind, lapply(unique(parameter_grid$alpha), check_observation_matrices))
+agreement <- matrix_checks[2:5]
+stopifnot(all(abs(as.matrix(agreement)) < 1e-8),
+          all(abs(matrix_checks$custom_minus_graph_map) > 1e-8))
+knitr::kable(matrix_checks, digits = 8,
+             caption = "Signed differences with the same precision and observation matrices")
+```
