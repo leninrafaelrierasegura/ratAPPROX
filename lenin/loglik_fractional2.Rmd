@@ -39,7 +39,7 @@ edges <- list(
 )
 graph_rat <- metric_graph$new(edges = edges)
 graph_fem <- graph_rat$clone()
-graph_fem$build_mesh(h = 0.01)
+graph_fem$build_mesh(h = 0.001)
 
 alpha_ref <- 1.7
 nu_ref <- alpha_ref - 0.5
@@ -164,15 +164,16 @@ knitr::kable(integer_results, digits = 8, caption = "Log-likelihoods on the inte
 
 For each integer alpha, `graph_lme` estimates kappa, tau, and sigma_e from the
 same observations. The table evaluates the rSPDE and rational likelihoods at
-those fitted parameters. The parameter grid above uses fixed values.
+those fitted parameters. For alpha = 1, `version = 2` inserts observation
+locations as vertices before evaluating the likelihood.
 
 ```{r graph-lme-comparison}
-compare_fitted_likelihoods <- function(alpha) {
+compare_fitted_likelihoods <- function(alpha, version = 1) {
   fit <- MetricGraph::graph_lme(
     y ~ -1,
     graph = graph_rat$clone(deep = TRUE),
     BC = BC,
-    model = list(type = "WhittleMatern", alpha = alpha)
+    model = list(type = "WhittleMatern", alpha = alpha, version = version)
   )
   kappa <- fit$coeff$random_effects[["kappa"]]
   tau <- fit$coeff$random_effects[["tau"]]
@@ -187,6 +188,9 @@ compare_fitted_likelihoods <- function(alpha) {
   )
 }
 
-fitted_results <- rbind(compare_fitted_likelihoods(1), compare_fitted_likelihoods(2))
+fitted_results <- rbind(
+  compare_fitted_likelihoods(1, version = 2),
+  compare_fitted_likelihoods(2)
+)
 knitr::kable(fitted_results, digits = 8, caption = "Log-likelihoods at the graph_lme estimates")
 ```
