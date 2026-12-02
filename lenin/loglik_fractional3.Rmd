@@ -1,6 +1,12 @@
 ---
 title: "Fractional log-likelihood comparison with replicates and fixed effects"
-output: html_document
+output: 
+  html_document:
+    toc: true
+    toc_float:
+      collapsed: true
+      smooth_scroll: true
+    number_sections: true
 ---
 
 The rSPDE FEM likelihood and the rational graph likelihood use the same
@@ -154,10 +160,21 @@ compare_likelihoods <- function(alpha, kappa, tau, sigma_e, beta = beta_cov) {
     graph = graph_fem, m = m, parameterization = "spde",
     type = "covariance", type_rational_approximation = type_rational_approx
   )
-  A_list <- if (alpha %% 1 == 0) A_fem_integer else A_fem_fractional
+  if (alpha %% 1 == 0) {
+    A_list <- A_fem_integer
+    loglik_rat <- rat_loglik(alpha, kappa, tau, sigma_e, beta = beta)
+  } else {
+    A_list <- A_fem_fractional
+    # Match the log-scale parameter conversion in fractional_graph_loglikelihood().
+    log_parameters <- log(c(sigma_e, 1 / tau, kappa))
+    loglik_rat <- rat_loglik(
+      alpha, kappa = exp(log_parameters[3]), tau = 1 / exp(log_parameters[2]),
+      sigma_e = exp(log_parameters[1]), beta = beta
+    )
+  }
   c(
     rSPDE_loglikelihood = rspde_loglik(operators, A_list, sigma_e, beta = beta),
-    rat_loglikelihood = rat_loglik(alpha, kappa, tau, sigma_e, beta = beta)
+    rat_loglikelihood = loglik_rat
   )
 }
 

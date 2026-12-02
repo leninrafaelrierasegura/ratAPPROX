@@ -1628,7 +1628,7 @@ fractional_precision_and_observation_matrices <- function(graph,
                                    m,
                                    type_rational_approx = "chebfun",
                                    type_interp = "spline",
-                                   build_cov = TRUE) {
+                                   build_cov = FALSE) {
   if (!inherits(graph, "metric_graph")) {
     stop("graph must be a metric_graph object")
   }
@@ -1851,6 +1851,134 @@ lazy_likelihood_alpha_rat_lme <- function(graph,
     residual <- Y[observed_rows]
     if (has_covariates) {
       residual <- residual - X_cov[observed_rows, , drop = FALSE] %*% beta_cov
+    }
+
+    Qp <- Q + t(A) %*% A / sigma_e_sq
+    posterior_factor <- Matrix::Cholesky(Qp)
+    posterior_ld <- c(determinant(posterior_factor, logarithm = TRUE, sqrt = TRUE)$modulus)
+    loglik <- loglik + prior_ld - posterior_ld - n_obs * log(sigma_e)
+
+    mu <- solve(posterior_factor, as.vector(t(A) %*% residual / sigma_e_sq), system = "A")
+    residual <- residual - A %*% mu
+    quadratic <- t(mu) %*% Q %*% mu + t(residual) %*% residual / sigma_e_sq
+    loglik <- loglik - 0.5 * quadratic - 0.5 * n_obs * log(2 * pi)
+  }
+  as.double(loglik)
+}
+
+
+## -----------------------------------------------------------------------------
+# Evaluate the likelihood directly from the graph precision and constraints.
+fractional_graph_loglikelihood <- function(
+    theta, graph, X_cov = NULL, y = NULL, repl = NULL,
+    BC = 0, parameterization = c("spde", "matern"),
+    alpha, m, type_rational_approx = "chebfun", type_interp = "spline") {
+  if (!inherits(graph, "metric_graph") || is.null(graph$PtV)) {
+    stop("graph must be a metric_graph with observations mapped to vertices")
+  }
+  if (!is.numeric(alpha) || is.complex(alpha) || length(alpha) != 1L ||
+      !is.finite(alpha) || alpha <= 0.5 || alpha > 3) {
+    stop("alpha must be in (0.5, 3]")
+  }
+
+  if (alpha %in% c(1, 2)) {
+    stop("Use graph_lme() for alpha = 1 or alpha = 2")
+  }
+
+  if (!identical(as.numeric(BC), 0)) {
+    stop("fractional_graph_loglikelihood currently supports BC = 0")
+  }
+  parameterization <- match.arg(parameterization)
+
+  data <- graph$get_data(format = "list", drop_all_na = FALSE)
+  if (is.null(y)) y <- data$y
+  group <- as.character(data$.group)
+  if ((!is.numeric(y) && !is.logical(y)) || !is.null(dim(y)) ||
+      length(y) != length(group)) {
+    stop("y must be a numeric response vector aligned with the prepared graph rows")
+  }
+  if (is.null(repl)) repl <- unique(group)
+  repl <- unique(as.character(repl))
+  if (anyNA(repl) || any(!repl %in% group)) {
+    stop("repl must select replicate labels present in the prepared graph")
+  }
+  if (!is.null(X_cov) &&
+      (length(dim(X_cov)) != 2L ||
+       (ncol(X_cov) > 0L && nrow(X_cov) != length(y)))) {
+    stop("X_cov must be a matrix with one row per response when it has columns")
+  }
+  n_cov <- if (is.null(X_cov)) 0L else ncol(X_cov)
+  if (!is.numeric(theta) || is.complex(theta) ||
+      length(theta) != 3L + n_cov || any(!is.finite(theta))) {
+    stop("theta must contain three finite log parameters followed by the fixed effects")
+  }
+
+  sigma_e <- exp(theta[1])
+  tau <- 1 / exp(theta[2])
+  kappa <- if (parameterization == "matern") {
+    sqrt(8 * (alpha - 0.5)) / exp(theta[3])
+  } else {
+    exp(theta[3])
+  }
+  beta <- theta[3L + seq_len(n_cov)]
+
+  Qraw <- MetricGraph::spde_precision(
+    kappa = kappa,
+    tau = tau,
+    alpha = alpha,
+    graph = graph,
+    BC = BC,
+    build = TRUE,
+    m = m,
+    type_rational_approx = type_rational_approx,
+    type_interp = type_interp
+  )
+
+  constraint_key <- if (alpha == 3) {
+    "alpha3"
+  } else {
+    paste0("alpha", floor(alpha), ceiling(alpha))
+  }
+  if (is.null(graph$constraints[[constraint_key]])) {
+    graph$build_constraints(alpha = alpha)
+  }
+  setup <- graph$constraints[[constraint_key]]
+
+  if (alpha == 3) {
+    Tc <- setup$Tc
+    A_graph <- setup$A
+  } else {
+    Qraw <- Matrix::bdiag(Qraw)
+    Tc <- Matrix::bdiag(c(
+      list(setup$Tc_joint$Tc1), rep(list(setup$Tc_joint$Tc2), m)
+    ))
+    A_graph <- cbind(setup$A$A1, do.call(cbind, rep(list(setup$A$A2), m)))
+  }
+  Q <- Tc %*% Qraw %*% t(Tc)
+
+  location_index <- data$.loc_idx
+  if (length(location_index) != length(y) ||
+      any(!location_index %in% seq_len(nrow(A_graph)))) {
+    stop("The observation-to-vertex map must align with the prepared graph rows")
+  }
+
+  prior_factor <- Matrix::Cholesky(Q)
+  prior_ld <- c(determinant(prior_factor, logarithm = TRUE, sqrt = TRUE)$modulus)
+  sigma_e_sq <- sigma_e^2
+
+  rows_by_replicate <- split(
+    seq_along(group), factor(match(group, repl), levels = seq_along(repl))
+  )
+  loglik <- 0
+  for (rows in rows_by_replicate) {
+    observed_rows <- rows[!is.na(y[rows])]
+    n_obs <- length(observed_rows)
+    if (n_obs == 0L) next
+
+    A <- A_graph[location_index[observed_rows], , drop = FALSE]
+    residual <- y[observed_rows]
+    if (n_cov > 0L) {
+      residual <- residual - X_cov[observed_rows, , drop = FALSE] %*% beta
     }
 
     Qp <- Q + t(A) %*% A / sigma_e_sq
