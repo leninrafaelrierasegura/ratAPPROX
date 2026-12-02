@@ -1,0 +1,355 @@
+---
+title: "Profile likelihood for alpha using the direct graph and FEM models"
+output:
+  html_document:
+    toc: true
+---
+
+Use the direct graph likelihood with three independent replicates, unequal
+observation locations, covariates, and missing responses. The data come from
+the same simulation as `loglik_fractional3graph_lme.Rmd`, with generating
+alpha = 1.7. All direct graph candidates use BC = 0, with zero first
+derivatives at degree-one vertices for alpha = 2. The FEM comparison uses
+`graph_lme(fem = TRUE)`, mesh spacing 0.01, and rSPDE’s default rational
+approximation settings.
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(message = FALSE)
+library(Matrix)
+pkgload::load_all("/home/rierasl/Desktop/MetricGraph")
+library(rSPDE)
+```
+
+## Simulate independent replicates
+
+Each replicate gets an independent latent field and measurement errors. The
+replicates share a midpoint on each edge and have different additional
+locations. The fixed effects are an intercept and one continuous covariate.
+
+```{r simulate-data}
+set.seed(1982)
+
+theta_arc <- seq(pi, 3 * pi / 2, length.out = 20)
+edges <- list(
+  rbind(c(0, 0), c(1, 0)),
+  rbind(c(0, 0), c(0, 1)),
+  rbind(c(0, 1), c(-1, 1)),
+  cbind(sin(theta_arc), 1 + cos(theta_arc))
+)
+graph_rat <- metric_graph$new(edges = edges)
+graph_fem <- graph_rat$clone()
+graph_fem$build_mesh(h = 0.01)
+
+alpha_ref <- 1.7
+nu_ref <- alpha_ref - 0.5
+kappa_ref <- sqrt(8 * nu_ref) / 0.1
+tau_ref <- sqrt(gamma(nu_ref) /
+  (1.3^2 * kappa_ref^(2 * nu_ref) * sqrt(4 * pi) * gamma(nu_ref + 0.5)))
+sigma_e_ref <- 0.5
+m <- 2L
+type_rational_approx <- "chebfun"
+type_interp <- "spline"
+beta_cov <- c(intercept = 0.7, x = -0.5)
+
+sim_operator <- rSPDE::matern.operators(
+  alpha = alpha_ref, kappa = kappa_ref, tau = tau_ref,
+  graph = graph_fem, m = m, parameterization = "spde",
+  type = "covariance", type_rational_approximation = type_rational_approx
+)
+
+simulate_replicate <- function(group, points_per_edge) {
+  locations <- cbind(
+    rep(seq_len(graph_fem$nE), each = points_per_edge),
+    unlist(lapply(seq_len(graph_fem$nE), function(edge) {
+      c(0.5, runif(points_per_edge - 1L, 0.05, 0.95))
+    }))
+  )
+  A <- graph_fem$fem_basis(locations)
+  x <- runif(nrow(A), -1, 1)
+  y <- as.numeric(A %*% simulate(sim_operator)) +
+    beta_cov[["intercept"]] + beta_cov[["x"]] * x +
+    rnorm(nrow(A), sd = sigma_e_ref)
+  y[sample.int(length(y), floor(0.15 * length(y)))] <- NA_real_
+  data.frame(
+    replicate = group, edge_number = locations[, 1],
+    distance_on_edge = locations[, 2], x = x, y = y
+  )
+}
+
+sim_data <- rbind(
+  simulate_replicate("A", 8L),
+  simulate_replicate("B", 6L),
+  simulate_replicate("C", 5L)
+)
+sim_data$obs_id <- seq_len(nrow(sim_data))
+graph_rat$add_observations(data = sim_data, group = "replicate", normalized = TRUE)
+graph_fem$add_observations(data = sim_data, group = "replicate", normalized = TRUE)
+graph_likelihood <- graph_rat$clone(deep = TRUE)
+graph_likelihood$observation_to_vertex()
+data <- graph_likelihood$get_data(drop_all_na = FALSE)
+stopifnot(identical(sort(data$obs_id), sim_data$obs_id))
+Y <- data$y
+repl <- data$.group
+X_cov <- model.matrix(~ x, data)
+BC <- 0
+
+replicate_summary <- aggregate(
+  cbind(total = rep(1L, length(Y)), observed = as.integer(!is.na(Y)),
+        missing = as.integer(is.na(Y))),
+  by = list(replicate = repl), FUN = sum
+)
+knitr::kable(replicate_summary, caption = "Responses by replicate")
+```
+
+## Check the transitions at alpha 1 and 2
+
+First, hold kappa, tau, sigma_e, and the fixed effects at their simulation
+values. The table compares each side of the integer with the exact integer
+value for each method. This isolates the change in alpha before refitting
+the other parameters.
+
+```{r check-integer-transitions}
+graph_loglik <- function(alpha, theta) {
+  MetricGraph:::fractional_graph_loglikelihood(
+    theta = theta, graph = graph_likelihood, X_cov = X_cov, y = Y,
+    BC = BC, alpha = alpha, m = m,
+    type_rational_approx = type_rational_approx, type_interp = type_interp
+  )
+}
+fit_fem <- function(alpha, model_options, controls = list(reltol = 1e-7, maxit = 100)) {
+  fit <- MetricGraph::graph_lme(
+    y ~ x, graph = graph_fem,
+    model = list(type = "WhittleMatern", alpha = alpha, fem = TRUE, rspde_order = m),
+    model_options = model_options, optim_method = "BFGS", optim_controls = controls
+  )
+  stopifnot(inherits(fit, "rspde_lme"), nobs(fit) == sum(!is.na(Y)))
+  fit
+}
+
+fem_at_reference <- function(alpha) {
+  fit <- fit_fem(alpha, list(
+    fix_kappa = kappa_ref, fix_tau = tau_ref, fix_sigma_e = sigma_e_ref
+  ), controls = list(maxit = 0))
+  # Evaluate at the shared fixed effects using the FEM objective.
+  -fit$lik_fun(as.numeric(beta_cov))
+}
+
+theta_ref <- c(log(c(sigma_e_ref, 1 / tau_ref, kappa_ref)), beta_cov)
+
+boundary_results <- do.call(rbind, lapply(c(1, 2), function(integer_alpha) {
+  offsets <- c(-0.01, -0.001, 0, 0.001, 0.01)
+  alpha <- integer_alpha + offsets
+  graph <- vapply(alpha, graph_loglik, numeric(1), theta = theta_ref)
+  fem <- vapply(alpha, fem_at_reference, numeric(1))
+  data.frame(
+    integer_alpha = integer_alpha, alpha = alpha,
+    graph_loglikelihood = graph,
+    graph_difference_from_integer = graph - graph[offsets == 0],
+    fem_loglikelihood = fem,
+    fem_difference_from_integer = fem - fem[offsets == 0],
+    fem_minus_graph = fem - graph
+  )
+}))
+stopifnot(all(is.finite(as.matrix(boundary_results))))
+knitr::kable(boundary_results, digits = 8, row.names = FALSE,
+             caption = "Log-likelihood on either side of each integer at common parameters")
+```
+
+## Refit the direct graph model at each alpha
+
+At every candidate, maximize the same likelihood over kappa, tau, sigma_e,
+and the intercept and slope. For optimization, we use the nominal Matérn
+standard deviation sigma in place of tau. At fixed alpha and kappa there is
+a one-to-one conversion, so this changes the numerical scale of the
+optimization and leaves the likelihood being profiled the same.
+
+At each alpha, BFGS starts from whichever gives the higher likelihood at
+that alpha: the simulation parameters or the fitted parameters at the nearest
+previously evaluated alpha. We reevaluate the optimum at the returned
+parameters and report the convergence code. Invalid numerical trials receive
+a large objective value.
+
+```{r fit-alpha-profile}
+log_tau <- function(alpha, log_kappa, log_sigma) {
+  nu <- alpha - 0.5
+  (lgamma(nu) - 2 * log_sigma - 2 * nu * log_kappa -
+     log(4 * pi) / 2 - lgamma(nu + 0.5)) / 2
+}
+sigma_ref <- exp(log_tau(alpha_ref, log(kappa_ref), 0) - log(tau_ref))
+start_ref <- c(
+  log_sigma_e = log(sigma_e_ref), log_sigma = log(sigma_ref),
+  log_kappa = log(kappa_ref), beta_cov
+)
+to_theta <- function(par, alpha) {
+  c(par[1], -log_tau(alpha, par[3], par[2]), par[3], par[-(1:3)])
+}
+stopifnot(isTRUE(all.equal(unname(to_theta(start_ref, alpha_ref)), unname(theta_ref))))
+
+fit_at_alpha <- function(alpha, warm_start = NULL) {
+  penalty <- 1e12
+  objective <- function(par) {
+    value <- tryCatch(
+      graph_loglik(alpha, to_theta(par, alpha)),
+      error = function(e) NA_real_,
+      warning = function(w) NA_real_
+    )
+    if (is.finite(value)) -value else penalty
+  }
+
+  starts <- list(start_ref)
+  if (!is.null(warm_start)) starts <- c(starts, list(warm_start))
+  start_values <- vapply(starts, objective, numeric(1))
+  start <- which.min(start_values)
+  failed <- list(par = NULL, value = NA_real_, convergence = NA_integer_)
+  if (start_values[start] == penalty) return(failed)
+
+  fit <- tryCatch(
+    optim(starts[[start]], objective, method = "BFGS",
+          control = list(reltol = 1e-7, maxit = 100)),
+    error = function(e) NULL
+  )
+  if (is.null(fit)) return(failed)
+  fit$value <- objective(fit$par)
+  if (fit$value == penalty) return(failed)
+  fit
+}
+
+alpha_grid <- sort(unique(c(
+  0.6, 0.75, 0.9, 1.1, 1.3, 1.5, 1.6, alpha_ref, 1.8, 1.9,
+  2.1, 2.3, 2.55, 2.8, 2.95, 2.99, 3, boundary_results$alpha
+)))
+# Use exact decimal candidates, including the two integers.
+alpha_grid <- sort(unique(round(alpha_grid, 3)))
+profile_fits <- vector("list", length(alpha_grid))
+for (i in order(abs(alpha_grid - alpha_ref))) {
+  fitted <- which(vapply(profile_fits, function(fit) !is.null(fit$par), logical(1)))
+  warm_start <- if (length(fitted) > 0L) {
+    nearest <- fitted[which.min(abs(alpha_grid[fitted] - alpha_grid[i]))]
+    profile_fits[[nearest]]$par
+  }
+  profile_fits[[i]] <- fit_at_alpha(alpha_grid[i], warm_start)
+}
+profile_results <- do.call(rbind, lapply(seq_along(alpha_grid), function(i) {
+  alpha <- alpha_grid[i]
+  fit <- profile_fits[[i]]
+  par <- if (is.null(fit$par)) rep(NA_real_, length(start_ref)) else fit$par
+  data.frame(
+    alpha = alpha, profile_loglikelihood = -fit$value,
+    kappa = exp(unname(par[3])), tau = exp(unname(log_tau(alpha, par[3], par[2]))),
+    sigma_e = exp(unname(par[1])), beta_intercept = unname(par[4]),
+    beta_x = unname(par[5]), convergence = fit$convergence
+  )
+}))
+stopifnot(any(is.finite(profile_results$profile_loglikelihood)))
+best <- which.max(profile_results$profile_loglikelihood)
+profile_results$relative_loglikelihood <- with(
+  profile_results, profile_loglikelihood - profile_loglikelihood[best]
+)
+knitr::kable(profile_results[best, , drop = FALSE], digits = 8, row.names = FALSE,
+             caption = "Highest profile likelihood on the evaluated grid")
+```
+
+## Refit the FEM model at each alpha
+
+Use the same alpha grid and data. Each `graph_lme(fem = TRUE)` fit fixes alpha
+and estimates its own kappa, tau, sigma_e, and fixed effects. The direct
+graph estimates at the same alpha supply starting values for the three
+positive parameters. The table reports the FEM likelihood reevaluated at
+its returned coefficients.
+
+```{r fit-fem-alpha-profile}
+fem_results <- do.call(rbind, lapply(seq_len(nrow(profile_results)), function(i) {
+  row <- profile_results[i, ]
+  starts <- if (all(is.finite(c(row$kappa, row$tau, row$sigma_e)))) {
+    list(start_kappa = row$kappa, start_tau = row$tau, start_sigma_e = row$sigma_e)
+  } else {
+    list(start_kappa = kappa_ref, start_tau = tau_ref, start_sigma_e = sigma_e_ref)
+  }
+  warnings <- character()
+  fit <- tryCatch(
+    withCallingHandlers(
+      fit_fem(row$alpha, starts),
+      warning = function(w) {
+        warnings <<- c(warnings, conditionMessage(w))
+        invokeRestart("muffleWarning")
+      }
+    ),
+    error = identity
+  )
+  if (inherits(fit, "error")) {
+    return(data.frame(
+      alpha = row$alpha, profile_loglikelihood = NA_real_, kappa = NA_real_,
+      tau = NA_real_, sigma_e = NA_real_, beta_intercept = NA_real_, beta_x = NA_real_,
+      approximation = NA_character_, status = conditionMessage(fit)
+    ))
+  }
+  data.frame(
+    alpha = row$alpha, profile_loglikelihood = -fit$lik_fun(fit$mle_par_orig),
+    kappa = fit$coeff$random_effects[["kappa"]],
+    tau = fit$coeff$random_effects[["tau"]],
+    sigma_e = fit$coeff$measurement_error[[1]],
+    beta_intercept = fit$coeff$fixed_effects[["(Intercept)"]],
+    beta_x = fit$coeff$fixed_effects[["x"]],
+    approximation = fit$latent_model$type_rational_approximation,
+    status = paste(unique(warnings), collapse = " | ")
+  )
+}))
+stopifnot(any(is.finite(fem_results$profile_loglikelihood)))
+best_fem <- which.max(fem_results$profile_loglikelihood)
+fem_results$relative_loglikelihood <- with(
+  fem_results, profile_loglikelihood - profile_loglikelihood[best_fem]
+)
+knitr::kable(fem_results[best_fem, setdiff(names(fem_results), "status"), drop = FALSE],
+             digits = 8, row.names = FALSE, caption = "Highest FEM profile likelihood on the grid")
+```
+
+## Compare the profiles
+
+Each curve is centered at its own grid maximum so the plot compares shape
+and location. The table gives the absolute log-likelihoods and their
+difference after each method has fitted its own parameters. The dotted line
+marks the generating alpha. The dashed lines mark 1 and 2. Open points
+indicate a nonzero convergence code for the direct graph fit or a warning
+from the FEM fit. If a maximum occurs at alpha = 3, it lies at the edge of
+the evaluated range.
+
+```{r plot-alpha-profile, fig.width=8, fig.height=4.5}
+plot(profile_results$alpha, profile_results$relative_loglikelihood, type = "n",
+     ylim = range(c(profile_results$relative_loglikelihood,
+                    fem_results$relative_loglikelihood), finite = TRUE),
+     xlab = expression(alpha), ylab = "Log-likelihood relative to each grid maximum")
+abline(v = c(1, 2), lty = 2, col = "gray55")
+abline(v = alpha_ref, lty = 3, col = "gray35")
+with(profile_results, {
+  lines(alpha, relative_loglikelihood, col = "#254b71")
+  points(alpha, relative_loglikelihood,
+         pch = ifelse(convergence == 0L, 19, 1), col = "#254b71")
+})
+with(fem_results, {
+  lines(alpha, relative_loglikelihood, col = "#a35a20")
+  points(alpha, relative_loglikelihood,
+         pch = ifelse(nzchar(status), 1, 19), col = "#a35a20")
+})
+legend("bottomright", c("Direct graph", "FEM"),
+       col = c("#254b71", "#a35a20"), lty = 1, pch = 19, bty = "n")
+```
+
+```{r show-alpha-profile}
+profile_comparison <- data.frame(
+  alpha = alpha_grid,
+  graph_loglikelihood = profile_results$profile_loglikelihood,
+  fem_loglikelihood = fem_results$profile_loglikelihood,
+  fem_minus_graph = fem_results$profile_loglikelihood - profile_results$profile_loglikelihood,
+  graph_relative = profile_results$relative_loglikelihood,
+  fem_relative = fem_results$relative_loglikelihood
+)
+knitr::kable(profile_comparison, digits = 8, row.names = FALSE,
+             caption = "Compared profile likelihoods at the same alpha values")
+```
+
+```{r show-fitted-parameters}
+knitr::kable(profile_results, digits = 8, row.names = FALSE,
+             caption = "Direct graph fit parameters at each alpha")
+knitr::kable(fem_results, digits = 8, row.names = FALSE,
+             caption = "FEM fit parameters at each alpha")
+```
