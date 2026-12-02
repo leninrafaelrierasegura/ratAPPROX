@@ -39,7 +39,7 @@ edges <- list(
 )
 graph_rat <- metric_graph$new(edges = edges)
 graph_fem <- graph_rat$clone()
-graph_fem$build_mesh(h = 0.001)
+graph_fem$build_mesh(h = 0.01)
 
 alpha_ref <- 1.7
 nu_ref <- alpha_ref - 0.5

@@ -1881,10 +1881,6 @@ fractional_graph_loglikelihood <- function(
     stop("alpha must be in (0.5, 3]")
   }
 
-  if (alpha %in% c(1, 2)) {
-    stop("Use graph_lme() for alpha = 1 or alpha = 2")
-  }
-
   if (!identical(as.numeric(BC), 0)) {
     stop("fractional_graph_loglikelihood currently supports BC = 0")
   }
@@ -1934,27 +1930,33 @@ fractional_graph_loglikelihood <- function(
     type_interp = type_interp
   )
 
-  constraint_key <- if (alpha == 3) {
-    "alpha3"
+  if (alpha == 1) {
+    Q <- Qraw
+    A_graph <- graph$.__enclos_env__$private$A()
   } else {
-    paste0("alpha", floor(alpha), ceiling(alpha))
-  }
-  if (is.null(graph$constraints[[constraint_key]])) {
-    graph$build_constraints(alpha = alpha)
-  }
-  setup <- graph$constraints[[constraint_key]]
+    integer_alpha <- alpha == floor(alpha)
+    constraint_key <- if (integer_alpha) {
+      paste0("alpha", alpha)
+    } else {
+      paste0("alpha", floor(alpha), ceiling(alpha))
+    }
+    if (is.null(graph$constraints[[constraint_key]])) {
+      graph$build_constraints(alpha = alpha)
+    }
+    setup <- graph$constraints[[constraint_key]]
 
-  if (alpha == 3) {
-    Tc <- setup$Tc
-    A_graph <- setup$A
-  } else {
-    Qraw <- Matrix::bdiag(Qraw)
-    Tc <- Matrix::bdiag(c(
-      list(setup$Tc_joint$Tc1), rep(list(setup$Tc_joint$Tc2), m)
-    ))
-    A_graph <- cbind(setup$A$A1, do.call(cbind, rep(list(setup$A$A2), m)))
+    if (integer_alpha) {
+      Tc <- setup$Tc
+      A_graph <- setup$A
+    } else {
+      Qraw <- Matrix::bdiag(Qraw)
+      Tc <- Matrix::bdiag(c(
+        list(setup$Tc_joint$Tc1), rep(list(setup$Tc_joint$Tc2), m)
+      ))
+      A_graph <- cbind(setup$A$A1, do.call(cbind, rep(list(setup$A$A2), m)))
+    }
+    Q <- Tc %*% Qraw %*% t(Tc)
   }
-  Q <- Tc %*% Qraw %*% t(Tc)
 
   location_index <- data$.loc_idx
   if (length(location_index) != length(y) ||

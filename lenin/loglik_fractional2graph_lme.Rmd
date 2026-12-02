@@ -1,0 +1,240 @@
+---
+title: "Test fractional graph_lme with one replicate"
+output: html_document
+---
+
+This notebook uses the simulation from `loglik_fractional2updated.Rmd`. The formula has
+zero mean and a single replicate.
+Use the MetricGraph build that includes the direct fractional graph fit. The
+tests exercise `graph_lme()` with `fem = FALSE`, `version = 2`, and `BC = 0`
+at fixed fractional alpha, using the standalone likelihood as the reference.
+A separate comparison uses `graph_lme(fem = TRUE)` on the same observations.
+The simulation and the FEM fit use a mesh spacing of 0.01. The FEM fit
+uses rSPDE’s default rational approximation settings.
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(message = FALSE)
+library(Matrix)
+#library(MetricGraph)
+pkgload::load_all("/home/rierasl/Desktop/MetricGraph")
+library(rSPDE)
+
+repo_root <- if (file.exists("all_functions.Rmd")) "." else ".."
+for (name in c("all_functions.Rmd", "matern_functions.Rmd")) {
+  script <- tempfile(fileext = ".R")
+  knitr::purl(file.path(repo_root, name), output = script, quiet = TRUE)
+  source(script, local = knitr::knit_global())
+}
+```
+
+## Simulate one dataset
+
+```{r simulate-data}
+set.seed(1982)
+
+theta_arc <- seq(pi, 3 * pi / 2, length.out = 20)
+edges <- list(
+  rbind(c(0, 0), c(1, 0)),
+  rbind(c(0, 0), c(0, 1)),
+  rbind(c(0, 1), c(-1, 1)),
+  cbind(sin(theta_arc), 1 + cos(theta_arc))
+)
+graph_rat <- metric_graph$new(edges = edges)
+graph_fem <- graph_rat$clone()
+graph_fem$build_mesh(h = 0.01)
+
+alpha_ref <- 1.7
+nu_ref <- alpha_ref - 0.5
+kappa_ref <- sqrt(8 * nu_ref) / 0.1
+tau_ref <- sqrt(gamma(nu_ref) /
+  (1.3^2 * kappa_ref^(2 * nu_ref) * sqrt(4 * pi) * gamma(nu_ref + 0.5)))
+sigma_e_ref <- 0.5
+m <- 2
+BC <- 0
+type_rational_approx <- "chebfun"
+type_interp <- "spline"
+
+sim_operator <- rSPDE::matern.operators(
+  alpha = alpha_ref, kappa = kappa_ref, tau = tau_ref,
+  graph = graph_fem, m = m, parameterization = "spde",
+  type = "covariance", type_rational_approximation = type_rational_approx
+)
+
+obs_per_edge <- 20
+locations <- cbind(
+  rep(seq_len(graph_fem$nE), each = obs_per_edge),
+  runif(obs_per_edge * graph_fem$nE)
+)
+A <- graph_fem$fem_basis(locations)
+y <- as.numeric(A %*% simulate(sim_operator)) +
+  rnorm(nrow(A), sd = sigma_e_ref)
+sim_data <- data.frame(
+  y = y, edge_number = locations[, 1], distance_on_edge = locations[, 2]
+)
+graph_rat$add_observations(data = sim_data, normalized = TRUE)
+graph_fem$add_observations(data = sim_data, normalized = TRUE)
+graph_likelihood <- graph_rat$clone(deep = TRUE)
+graph_likelihood$observation_to_vertex()
+Y <- graph_likelihood$get_data(drop_all_na = FALSE)$y
+X_cov <- NULL
+```
+
+## Test the fixed-parameter grid
+
+The grid fixes kappa, tau, and sigma_e in each fit.
+The FEM column evaluates the likelihood at the same grid parameters as the
+direct graph fit.
+
+```{r check-fixed-grid}
+parameter_grid <- expand.grid(
+  alpha = c(0.9, alpha_ref, 2.3),
+  kappa = kappa_ref * c(0.8, 1, 1.2),
+  tau = tau_ref * c(0.8, 1, 1.2),
+  sigma_e = sigma_e_ref * c(0.8, 1, 1.2),
+  KEEP.OUT.ATTRS = FALSE
+)
+
+fit_control <- list(reltol = 1e-8)
+fit_fractional <- function(alpha, model_options = list(), which_repl = NULL) {
+  fit <- MetricGraph::graph_lme(
+    y ~ -1, graph = graph_rat, BC = BC, which_repl = which_repl,
+    model = list(
+      type = "WhittleMatern", alpha = alpha, fem = FALSE, version = 2,
+      rspde_order = m, type_rational_approx = type_rational_approx,
+      type_interp = type_interp
+    ),
+    model_options = model_options, optim_method = "BFGS",
+    optim_controls = fit_control
+  )
+  stopifnot(isTRUE(fit$fractional_graph), is.finite(fit$loglik))
+  fit
+}
+
+fit_fem <- function(alpha, model_options = list(), which_repl = NULL, controls = fit_control) {
+  fit <- MetricGraph::graph_lme(
+    y ~ -1, graph = graph_fem, which_repl = which_repl,
+    model = list(type = "WhittleMatern", alpha = alpha, fem = TRUE, rspde_order = m),
+    model_options = model_options, optim_method = "BFGS",
+    optim_controls = controls
+  )
+  stopifnot(inherits(fit, "rspde_lme"), is.finite(fit$loglik))
+  fit
+}
+
+fixed_options <- function(kappa, tau, sigma_e) {
+  list(fix_kappa = kappa, fix_tau = tau, fix_sigma_e = sigma_e)
+}
+
+fem_at <- function(graph_fit, alpha, options, which_repl = NULL) {
+  # Build the FEM objective without refitting beta for a shared-parameter check.
+  fem_fit <- fit_fem(alpha, options, which_repl = which_repl, controls = list(maxit = 0))
+  # The FEM objective takes only the fixed effects when the SPDE
+  # parameters and the noise standard deviation are fixed.
+  beta <- graph_fit$coeff$fixed_effects
+  stopifnot(nobs(fem_fit) == nobs(graph_fit),
+            identical(names(fem_fit$coeff$fixed_effects), names(beta)))
+  value <- -fem_fit$lik_fun(as.numeric(beta))
+  stopifnot(is.finite(value))
+  value
+}
+
+standalone_loglik <- function(theta, alpha, which_repl = NULL) {
+  fractional_graph_loglikelihood(
+    theta = theta, graph = graph_likelihood, X_cov = X_cov, y = Y,
+    repl = which_repl, BC = BC, alpha = alpha, m = m,
+    type_rational_approx = type_rational_approx, type_interp = type_interp
+  )
+}
+
+check_fixed <- function(alpha, kappa, tau, sigma_e, which_repl = NULL) {
+  options <- fixed_options(kappa, tau, sigma_e)
+  fit <- fit_fractional(alpha, options, which_repl = which_repl)
+  fem_loglik <- fem_at(fit, alpha, options, which_repl)
+  log_parameters <- log(c(sigma_e, 1 / tau, kappa))
+  reference <- standalone_loglik(
+    c(log_parameters, fit$coeff$fixed_effects), alpha, which_repl
+  )
+  out <- c(
+    graph_lme_loglikelihood = fit$loglik,
+    standalone_loglikelihood = reference,
+    difference = fit$loglik - reference,
+    fem_loglikelihood = fem_loglik,
+    fem_minus_graph = fem_loglik - reference
+  )
+  out
+}
+
+values <- t(mapply(
+  check_fixed, parameter_grid$alpha, parameter_grid$kappa,
+  parameter_grid$tau, parameter_grid$sigma_e
+))
+grid_results <- cbind(parameter_grid, as.data.frame(values))
+stopifnot(all(abs(grid_results$difference) < 1e-8))
+knitr::kable(grid_results, digits = 8, row.names = FALSE,
+             caption = "Graph, standalone, and FEM likelihoods on the fractional parameter grid")
+```
+
+## Compare the optimizers at fixed alpha
+
+At the simulation alpha, fit the free parameters through `graph_lme()` and
+through a separate BFGS optimization of the standalone likelihood. Both
+optimizations start from the same parameter vector. The table also evaluates
+the FEM likelihood at the direct graph estimates and reports the likelihood
+from a separate FEM fit.
+
+```{r check-optimization}
+starts <- list(
+  start_kappa = kappa_ref, start_tau = tau_ref, start_sigma_e = sigma_e_ref
+)
+fit <- fit_fractional(alpha_ref, starts)
+fem_fit <- fit_fem(alpha_ref, starts)
+fem_at_graph_estimates <- fem_at(fit, alpha_ref, fixed_options(
+  kappa = fit$coeff$random_effects[["kappa"]],
+  tau = fit$coeff$random_effects[["tau"]],
+  sigma_e = fit$coeff$measurement_error[[1]]
+))
+standalone_fit <- optim(
+  fit$start_values,
+  function(theta) -standalone_loglik(theta, alpha_ref),
+  method = "BFGS", control = fit_control
+)
+fitted_results <- data.frame(
+  alpha = alpha_ref,
+  graph_lme_loglikelihood = fit$loglik,
+  standalone_loglikelihood = -standalone_fit$value,
+  difference = fit$loglik + standalone_fit$value,
+  fem_at_graph_estimates = fem_at_graph_estimates,
+  fem_fitted_loglikelihood = fem_fit$loglik,
+  fem_approximation = fem_fit$latent_model$type_rational_approximation
+)
+stopifnot(standalone_fit$convergence == 0L,
+          abs(fitted_results$difference) < 1e-8,
+          isTRUE(all.equal(fit$mle_par_orig, standalone_fit$par, tolerance = 1e-7)),
+          nobs(fit) == sum(!is.na(Y)), nobs(fem_fit) == nobs(fit),
+          is.null(graph_rat$PtV))
+knitr::kable(fitted_results, digits = 10, row.names = FALSE,
+             caption = "Fractional fits at alpha 1.7")
+```
+
+## Check the existing integer dispatch
+
+The ordinary integer models still produce their own fits when no version is
+specified.
+
+```{r check-integer-dispatch}
+integer_results <- do.call(rbind, lapply(c(1, 2), function(alpha) {
+  fit <- MetricGraph::graph_lme(
+    y ~ -1, graph = graph_rat, BC = BC,
+    model = list(type = "WhittleMatern", alpha = alpha),
+    model_options = list(
+      fix_kappa = kappa_ref, fix_tau = tau_ref, fix_sigma_e = sigma_e_ref
+    )
+  )
+  stopifnot(!isTRUE(fit$fractional_graph), is.finite(fit$loglik))
+  data.frame(alpha = alpha, version = fit$model_arg$version,
+             graph_lme_loglikelihood = fit$loglik)
+}))
+stopifnot(all(integer_results$version == 1))
+knitr::kable(integer_results, digits = 10, row.names = FALSE,
+             caption = "Default integer graph_lme fits")
+```
