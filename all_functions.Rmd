@@ -2492,14 +2492,14 @@ rat_covariance <- function(graph,
 ```
 
 ```{r}
-rat_covariance_unified <- function(graph,
+fractional_precision_and_observation_matrices <- function(graph,
                                    kappa,
                                    tau,
                                    alpha,
                                    m,
                                    type_rational_approx = "chebfun",
                                    type_interp = "spline",
-                                   build_cov = TRUE) {
+                                   build_cov = FALSE) {
   if (!inherits(graph, "metric_graph")) {
     stop("graph must be a metric_graph object")
   }
@@ -2572,7 +2572,7 @@ lazy_likelihood_alpha_rat <- function(graph,
                                             type_interp = "spline",
                                             Y){
   n <- length(Y)
-  Q_and_A <- rat_covariance_unified(
+  Q_and_A <- fractional_precision_and_observation_matrices(
       graph = graph, 
       kappa = kappa, 
       tau = tau, 
@@ -2613,7 +2613,7 @@ lazy_likelihood_alpha_rat_residual <- function(graph,
                                                type_rational_approx = "chebfun",
                                                type_interp = "spline",
                                                Y) {
-  Q_and_A <- rat_covariance_unified(
+  Q_and_A <- fractional_precision_and_observation_matrices(
     graph = graph,
     kappa = kappa,
     tau = tau,
@@ -2690,7 +2690,7 @@ lazy_likelihood_alpha_rat_lme <- function(graph,
     stop("beta_cov must provide one coefficient per column of X_cov")
   }
 
-  matrices <- rat_covariance_unified(
+  matrices <- fractional_precision_and_observation_matrices(
     graph = graph, kappa = kappa, tau = tau, alpha = alpha, m = m,
     type_rational_approx = type_rational_approx, type_interp = type_interp,
     build_cov = FALSE

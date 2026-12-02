@@ -1,4 +1,4 @@
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 # remotes::install_github("davidbolin/rspde", ref = "devel")
 # remotes::install_github("davidbolin/metricgraph", ref = "devel")
 library(rSPDE)
@@ -10,7 +10,7 @@ library(reshape2)
 library(plotly)
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 # Function to build a tadpole graph and create a mesh
 gets.graph.tadpole <- function(flip_edge = FALSE){
   if(flip_edge) {
@@ -27,7 +27,7 @@ gets.graph.tadpole <- function(flip_edge = FALSE){
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 # Eigenfunctions for the tadpole graph
 tadpole.eig <- function(k,graph){
   x1 <- c(0,graph$get_edge_lengths()[1]*graph$mesh$PtE[graph$mesh$PtE[,1]==1,2]) 
@@ -76,7 +76,7 @@ gets_true_cov_mat <- function(graph, kappa, tau, alpha, n.overkill){
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 Qalpha1 <- function(theta, graph, BC = 1, build = TRUE) {
   
   kappa <- theta[2]
@@ -155,7 +155,7 @@ Qalpha1 <- function(theta, graph, BC = 1, build = TRUE) {
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 # Typically, factor = 4, constant = 3
 gives.indices <- function(graph, factor, constant){
   # Here, after doing graph$observation_to_vertex() 
@@ -237,7 +237,7 @@ conditioning <- function(graph, alpha = 1){
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 
     # r00 <- r00 + 1e-8*max(r00)*diag(nrow(r00))
     # r00_reg <- r00/min(diag(r00))
@@ -294,7 +294,7 @@ computesListOfMatricesQTildeUnconstraint <- function(p,
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 # This is the correct version, it is corrected the constants
 gets_cov_mat_rat_approx_alpha_1_to_2 <- function(
     graph, 
@@ -411,7 +411,7 @@ gets_cov_mat_rat_approx_alpha_1_to_2 <- function(
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 gets_cov_mat_rat_approx_alpha_0_to_1 <- function(
     graph, 
     kappa, 
@@ -505,7 +505,7 @@ gets_cov_mat_rat_approx_alpha_0_to_1 <- function(
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 # This is the correct version, it is corrected the constants
 getsCovarianceMatrixForRationalApproximationForAlphaBetweenTwoAndThree <- function(
     graph,
@@ -616,7 +616,7 @@ getsCovarianceMatrixForRationalApproximationForAlphaBetweenTwoAndThree <- functi
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 # This is the correct version, it is corrected the constants
 getsCovarianceMatrixForRationalApproximationForAlphaBetweenOneAndTwo <- function(
     graph,
@@ -731,7 +731,7 @@ getsCovarianceMatrixForRationalApproximationForAlphaBetweenOneAndTwo <- function
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 getsCovarianceMatrixForRationalApproximationForAlphaBetweenZeroAndOne <- function(
     graph, 
     kappa, 
@@ -822,7 +822,7 @@ getsCovarianceMatrixForRationalApproximationForAlphaBetweenZeroAndOne <- functio
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 # Direct physical boundaryless edge precision for alpha = 3.
 # State order: (u(0), u'(0), u''(0), u(l), u'(l), u''(l)).
 # Includes tau/kappa scaling and the stationary half-endpoint subtraction.
@@ -984,7 +984,7 @@ Q00_alpha3 <- function(l, kappa, tau) {
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 getsRawPrecisionMatricesForAlphaBetweenZeroAndOne <- function(
     graph,
     kappa,
@@ -1022,7 +1022,7 @@ getsRawPrecisionMatricesForAlphaBetweenZeroAndOne <- function(
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 getsRawPrecisionMatricesForAlphaBetweenOneAndTwo <- function(
     graph,
     kappa,
@@ -1063,7 +1063,7 @@ getsRawPrecisionMatricesForAlphaBetweenOneAndTwo <- function(
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 getsRawPrecisionMatricesForAlphaBetweenTwoAndThree <- function(
     graph,
     kappa,
@@ -1104,7 +1104,7 @@ getsRawPrecisionMatricesForAlphaBetweenTwoAndThree <- function(
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 getsCovarianceMatrixForRationalApproximationForAlphaBetweenZeroAndOneUpdated <- function(
     graph,
     kappa,
@@ -1157,7 +1157,7 @@ getsCovarianceMatrixForRationalApproximationForAlphaBetweenZeroAndOneUpdated <- 
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 getsCovarianceMatrixForRationalApproximationForAlphaBetweenOneAndTwoUpdated <- function(
     graph,
     kappa,
@@ -1217,7 +1217,7 @@ getsCovarianceMatrixForRationalApproximationForAlphaBetweenOneAndTwoUpdated <- f
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 getsCovarianceMatrixForRationalApproximationForAlphaBetweenTwoAndThreeUpdated <- function(
     graph,
     kappa,
@@ -1278,7 +1278,7 @@ getsCovarianceMatrixForRationalApproximationForAlphaBetweenTwoAndThreeUpdated <-
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 getsCovarianceMatrixForRationalApproximationForAlphaBetweenZeroAndOneUpdatedSpdePrecision <- function(
     graph,
     kappa,
@@ -1324,7 +1324,7 @@ getsCovarianceMatrixForRationalApproximationForAlphaBetweenZeroAndOneUpdatedSpde
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 getsCovarianceMatrixForRationalApproximationForAlphaBetweenOneAndTwoUpdatedSpdePrecision <- function(
     graph,
     kappa,
@@ -1373,7 +1373,7 @@ getsCovarianceMatrixForRationalApproximationForAlphaBetweenOneAndTwoUpdatedSpdeP
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 getsCovarianceMatrixForRationalApproximationForAlphaBetweenTwoAndThreeUpdatedSpdePrecision <- function(
     graph,
     kappa,
@@ -1422,7 +1422,7 @@ getsCovarianceMatrixForRationalApproximationForAlphaBetweenTwoAndThreeUpdatedSpd
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 getsCovarianceMatrixForRationalApproximationForAlphaBetweenZeroAndOneUpdatedSpdePrecisionTemplates <- function(
     graph,
     kappa,
@@ -1467,7 +1467,7 @@ getsCovarianceMatrixForRationalApproximationForAlphaBetweenZeroAndOneUpdatedSpde
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 getsCovarianceMatrixForRationalApproximationForAlphaBetweenOneAndTwoUpdatedSpdePrecisionTemplates <- function(
     graph,
     kappa,
@@ -1514,7 +1514,7 @@ getsCovarianceMatrixForRationalApproximationForAlphaBetweenOneAndTwoUpdatedSpdeP
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 getsCovarianceMatrixForRationalApproximationForAlphaBetweenTwoAndThreeUpdatedSpdePrecisionTemplates <- function(
     graph,
     kappa,
@@ -1561,7 +1561,7 @@ getsCovarianceMatrixForRationalApproximationForAlphaBetweenTwoAndThreeUpdatedSpd
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 rat_covariance <- function(graph, 
                            kappa, 
                            tau, 
@@ -1620,8 +1620,8 @@ rat_covariance <- function(graph,
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-rat_covariance_unified <- function(graph,
+## -----------------------------------------------------------------------------
+fractional_precision_and_observation_matrices <- function(graph,
                                    kappa,
                                    tau,
                                    alpha,
@@ -1688,7 +1688,7 @@ rat_covariance_unified <- function(graph,
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 # comment
 lazy_likelihood_alpha_rat <- function(graph,
                                             kappa,
@@ -1700,7 +1700,7 @@ lazy_likelihood_alpha_rat <- function(graph,
                                             type_interp = "spline",
                                             Y){
   n <- length(Y)
-  Q_and_A <- rat_covariance(
+  Q_and_A <- fractional_precision_and_observation_matrices(
       graph = graph, 
       kappa = kappa, 
       tau = tau, 
@@ -1731,7 +1731,7 @@ lazy_likelihood_alpha_rat <- function(graph,
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 lazy_likelihood_alpha_rat_residual <- function(graph,
                                                kappa,
                                                tau,
@@ -1741,7 +1741,7 @@ lazy_likelihood_alpha_rat_residual <- function(graph,
                                                type_rational_approx = "chebfun",
                                                type_interp = "spline",
                                                Y) {
-  Q_and_A <- rat_covariance(
+  Q_and_A <- fractional_precision_and_observation_matrices(
     graph = graph,
     kappa = kappa,
     tau = tau,
@@ -1771,7 +1771,103 @@ lazy_likelihood_alpha_rat_residual <- function(graph,
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
+lazy_likelihood_alpha_rat_lme <- function(graph,
+                                          kappa,
+                                          tau,
+                                          sigma_e,
+                                          alpha,
+                                          m,
+                                          type_rational_approx = "chebfun",
+                                          type_interp = "spline",
+                                          Y = NULL,
+                                          X_cov = NULL,
+                                          repl = NULL,
+                                          beta_cov = numeric(0),
+                                          A_list = NULL) {
+  if (!inherits(graph, "metric_graph") || is.null(graph$PtV)) {
+    stop("graph must be a metric_graph with observations mapped to vertices")
+  }
+  if (is.null(Y) || is.null(repl) || is.null(A_list)) {
+    data <- graph$get_data(format = "list", drop_all_na = FALSE)
+  }
+  if (is.null(Y)) Y <- data$y
+  if (is.null(repl)) repl <- data$.group
+  if ((!is.numeric(Y) && !is.logical(Y)) || !is.null(dim(Y))) {
+    stop("Y must be a numeric response vector")
+  }
+  if (length(repl) != length(Y) || anyNA(repl)) {
+    stop("repl must provide one non-missing group label per response")
+  }
+  if (!is.null(X_cov) &&
+      (length(dim(X_cov)) != 2L ||
+       (ncol(X_cov) > 0L && nrow(X_cov) != length(Y)))) {
+    stop("X_cov must be a matrix with one row per response when it has columns")
+  }
+  has_covariates <- !is.null(X_cov) && ncol(X_cov) > 0L
+  if (has_covariates && length(beta_cov) != ncol(X_cov)) {
+    stop("beta_cov must provide one coefficient per column of X_cov")
+  }
+
+  matrices <- fractional_precision_and_observation_matrices(
+    graph = graph, kappa = kappa, tau = tau, alpha = alpha, m = m,
+    type_rational_approx = type_rational_approx, type_interp = type_interp,
+    build_cov = FALSE
+  )
+  Q <- matrices$Q
+  if (is.null(A_list)) {
+    location_index <- data$.loc_idx
+    if (length(location_index) != length(Y) ||
+        any(!location_index %in% seq_len(nrow(matrices$A)))) {
+      stop("Y must align with the prepared graph rows, or supply A_list")
+    }
+  }
+
+  prior_factor <- Matrix::Cholesky(Q)
+  prior_ld <- c(determinant(prior_factor, logarithm = TRUE, sqrt = TRUE)$modulus)
+  sigma_e_sq <- sigma_e^2
+
+  repl <- as.character(repl)
+  rows_by_replicate <- split(seq_along(Y), match(repl, unique(repl)))
+  loglik <- 0
+  for (rows in rows_by_replicate) {
+    observed <- !is.na(Y[rows])
+    observed_rows <- rows[observed]
+    n_obs <- length(observed_rows)
+    if (n_obs == 0L) next
+
+    if (is.null(A_list)) {
+      A <- matrices$A[location_index[observed_rows], , drop = FALSE]
+    } else {
+      group <- repl[rows[1L]]
+      A <- A_list[[group]]
+      if (length(dim(A)) != 2L || ncol(A) != ncol(Q) ||
+          !nrow(A) %in% c(length(rows), n_obs)) {
+        stop("invalid observation matrix for replicate ", group)
+      }
+      if (nrow(A) == length(rows)) A <- A[observed, , drop = FALSE]
+    }
+
+    residual <- Y[observed_rows]
+    if (has_covariates) {
+      residual <- residual - X_cov[observed_rows, , drop = FALSE] %*% beta_cov
+    }
+
+    Qp <- Q + t(A) %*% A / sigma_e_sq
+    posterior_factor <- Matrix::Cholesky(Qp)
+    posterior_ld <- c(determinant(posterior_factor, logarithm = TRUE, sqrt = TRUE)$modulus)
+    loglik <- loglik + prior_ld - posterior_ld - n_obs * log(sigma_e)
+
+    mu <- solve(posterior_factor, as.vector(t(A) %*% residual / sigma_e_sq), system = "A")
+    residual <- residual - A %*% mu
+    quadratic <- t(mu) %*% Q %*% mu + t(residual) %*% residual / sigma_e_sq
+    loglik <- loglik - 0.5 * quadratic - 0.5 * n_obs * log(2 * pi)
+  }
+  as.double(loglik)
+}
+
+
+## -----------------------------------------------------------------------------
 rat_loglikelihood <- function(graph,
                               theta,
                               alpha,
@@ -1793,7 +1889,7 @@ rat_loglikelihood <- function(graph,
     stop("alpha = ", alpha, ", alpha should be in (0.5,3]")
   }
   else if(alpha > 0.5 && alpha <= 3){
-    return(lazy_likelihood_alpha_rat(graph = graph, 
+    return(lazy_likelihood_alpha_rat_residual(graph = graph, 
                                      kappa = kappa, 
                                      tau = tau, 
                                      sigma_e = sigma_e, 
@@ -1806,7 +1902,7 @@ rat_loglikelihood <- function(graph,
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 FEM_loglikelihood <- function(object, y, X_cov, repl, A_list, sigma_e, beta_cov) {
   m <- object$m
 
@@ -1863,7 +1959,7 @@ FEM_loglikelihood <- function(object, y, X_cov, repl, A_list, sigma_e, beta_cov)
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 gets_De_from_Uv <- function(graph, alpha){
   E  <- graph$E
   nV <- graph$nV
@@ -1886,7 +1982,7 @@ gets_De_from_Uv <- function(graph, alpha){
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 gets_De_from_U <- function(graph, alpha){
   nE <- graph$nE 
   
@@ -1908,7 +2004,7 @@ gets_De_from_U <- function(graph, alpha){
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 buildKirchooffConditioningMatrixCaseAlphaEqualOne <- function(graph) {
   edgeMatrix <- graph$E
   degrees <- graph$get_degrees()
@@ -1971,7 +2067,7 @@ buildKirchooffConditioningMatrixCaseAlphaEqualOne <- function(graph) {
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 buildKirchooffConditioningMatrixCaseAlphaEqualThree <- function(graph) {
   alpha <- 2
   n <- 2*alpha*graph$nE
@@ -1999,7 +2095,7 @@ buildKirchooffConditioningMatrixCaseAlphaEqualThree <- function(graph) {
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 # Construct K directly, without reading or modifying graph$C or graph$CoB.
 # Columns are (u, u', ..., u^(alpha-1)) at each edge end, ordered as
 # start(edge 1), end(edge 1), start(edge 2), end(edge 2), ... .
@@ -2069,7 +2165,7 @@ buildKirchhoffConstraintMatrix <- function(graph, alpha) {
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 buildConstraintMatrices <- function(graph) {
   if (is.null(graph$PtV)) {
     stop("graph$PtV is NULL, please run graph$observation_to_vertex() first")
@@ -2116,7 +2212,7 @@ buildConstraintMatrices <- function(graph) {
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 # Read-only setup for all integer cases. No graph methods or cached
 # constraint objects are used, and the result is returned rather than stored.
 buildConstraintMatricesStandalone <- function(graph) {
@@ -2174,7 +2270,7 @@ buildConstraintMatricesStandalone <- function(graph) {
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 buildMatrixAWhichMapsUToUv <- function(graph, alpha){
   edgeMatrix <- graph$E
   edgeMatrixFlattened <- c(t(edgeMatrix))
@@ -2195,7 +2291,7 @@ buildMatrixAWhichMapsUToUv <- function(graph, alpha){
 
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 getsSmallCovarianceMatrices <- function(D_matrix,
                                         kappa,
                                         tau,
@@ -2242,7 +2338,7 @@ getsSmallCovarianceMatrices <- function(D_matrix,
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 loglikelihoodForAlphaEqualOnePrecompute <- function(theta, 
                                                     graph, 
                                                     precomputeddata,
@@ -2396,7 +2492,7 @@ loglikelihoodForAlphaEqualOnePrecompute <- function(theta,
 
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 loglikelihoodForAlphaEqualTwoPrecompute <- function(theta, 
                                                     precomputed_data, 
                                                     BC = 1, 
@@ -2628,7 +2724,7 @@ loglikelihoodForAlphaEqualTwoPrecompute <- function(theta,
 
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 # This was just updated
 myggsave <- function(plot,
                      width = 9.22,
@@ -2717,7 +2813,7 @@ myggsave <- function(plot,
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 save_dual_for_presentation <- function(obj) {
   obj_name <- deparse(substitute(obj))
   filename <- paste0(obj_name, ".RData")
@@ -2737,7 +2833,7 @@ save_dual_for_presentation <- function(obj) {
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 save_plotly_figure_fixed <- function(fig,
                                      dpi = 600,
                                      scale = 2,
@@ -2826,7 +2922,7 @@ save_plotly_figure_fixed <- function(fig,
 
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 # function to combine
 combine_pngs_with_gap <- function(png_files, output_file, gap = 20) {
   
@@ -2867,7 +2963,7 @@ combine_pngs_with_gap <- function(png_files, output_file, gap = 20) {
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 # Function to order the vertices for plotting
 plotting.order <- function(v, graph){
   edge_number <- graph$mesh$VtE[, 1]
@@ -2876,7 +2972,7 @@ plotting.order <- function(v, graph){
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 # Function to set the scene for 3D plots
 global.scene.setter <- function(x_range, y_range, z_range, z_aspectratio = 4) {
   
@@ -2895,7 +2991,7 @@ global.scene.setter <- function(x_range, y_range, z_range, z_aspectratio = 4) {
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 # Function to plot a single 3D line for 
 graph.plotter.3d.single <- function(graph, U_true, time_seq) {
   x <- graph$mesh$V[, 1]; y <- graph$mesh$V[, 2]
@@ -2969,7 +3065,7 @@ graph.plotter.3d.single <- function(graph, U_true, time_seq) {
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 # Function to plot the 3D comparison of U_true and U_approx
 
 # some
@@ -3187,7 +3283,7 @@ p <- p %>%
 }
 
 
-## -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 plotting.order <- function(v, graph){
   edge_number <- graph$mesh$VtE[, 1]
   pos <- sum(edge_number == 1)+1

@@ -497,23 +497,23 @@ A_fem_fractional &lt;- lapply(A_fem_integer, function(A) {
   do.call(cbind, rep(list(A), m + 1L))
 })
 
-rspde_loglik &lt;- function(object, A_list, sigma_e) {
+rspde_loglik &lt;- function(object, A_list, sigma_e, beta = beta_cov) {
   rSPDE:::aux2_lme_CBrSPDE.matern.loglike(
     object = object, y = Y, X_cov = X_cov, repl = repl,
-    A_list = A_list, sigma_e = sigma_e, beta_cov = beta_cov
+    A_list = A_list, sigma_e = sigma_e, beta_cov = beta
   )
 }
 
-rat_loglik &lt;- function(alpha, kappa, tau, sigma_e, A_list = NULL) {
+rat_loglik &lt;- function(alpha, kappa, tau, sigma_e, A_list = NULL, beta = beta_cov) {
   lazy_likelihood_alpha_rat_lme(
     graph = graph_rat, kappa = kappa, tau = tau, sigma_e = sigma_e,
     alpha = alpha, m = m, type_rational_approx = type_rational_approx,
     type_interp = type_interp, Y = Y, X_cov = X_cov, repl = repl,
-    beta_cov = beta_cov, A_list = A_list
+    beta_cov = beta, A_list = A_list
   )
 }
 
-compare_likelihoods &lt;- function(alpha, kappa, tau, sigma_e) {
+compare_likelihoods &lt;- function(alpha, kappa, tau, sigma_e, beta = beta_cov) {
   operators &lt;- rSPDE::matern.operators(
     alpha = alpha, kappa = kappa, tau = tau,
     graph = graph_fem, m = m, parameterization = &quot;spde&quot;,
@@ -521,8 +521,8 @@ compare_likelihoods &lt;- function(alpha, kappa, tau, sigma_e) {
   )
   A_list &lt;- if (alpha %% 1 == 0) A_fem_integer else A_fem_fractional
   c(
-    rSPDE_loglikelihood = rspde_loglik(operators, A_list, sigma_e),
-    rat_loglikelihood = rat_loglik(alpha, kappa, tau, sigma_e)
+    rSPDE_loglikelihood = rspde_loglik(operators, A_list, sigma_e, beta = beta),
+    rat_loglikelihood = rat_loglik(alpha, kappa, tau, sigma_e, beta = beta)
   )
 }
 
@@ -1840,6 +1840,163 @@ knitr::kable(integer_results, digits = 8, row.names = FALSE,
 </tr>
 </tbody>
 </table>
+<div id="comparison-at-the-fitted-parameters" class="section level3">
+<h3>Comparison at the fitted parameters</h3>
+<p>For each integer alpha, maximize the joint rational graph
+log-likelihood across replicates, estimating kappa, tau, sigma_e, and
+both fixed effects. Evaluate the FEM likelihood at the same fitted
+values. This fit uses the replicate-specific observation maps and
+missing-response handling tested above.</p>
+<pre class="r"><code>compare_fitted_likelihoods &lt;- function(alpha) {
+  start &lt;- c(log(c(kappa_ref, tau_ref, sigma_e_ref)), beta_cov)
+  objective &lt;- function(par) {
+    -rat_loglik(alpha, exp(par[1]), exp(par[2]), exp(par[3]), beta = par[4:5])
+  }
+  fit &lt;- optim(start, objective, method = &quot;BFGS&quot;, control = list(reltol = 1e-8))
+  stopifnot(fit$convergence == 0L, is.finite(fit$value),
+            fit$value &lt;= objective(start))
+
+  kappa &lt;- exp(fit$par[1])
+  tau &lt;- exp(fit$par[2])
+  sigma_e &lt;- exp(fit$par[3])
+  beta &lt;- fit$par[4:5]
+  likelihoods &lt;- compare_likelihoods(alpha, kappa, tau, sigma_e, beta = beta)
+
+  data.frame(
+    alpha = alpha, kappa = kappa, tau = tau, sigma_e = sigma_e,
+    beta_intercept = unname(beta[1]), beta_x = unname(beta[2]),
+    rSPDE_loglikelihood = likelihoods[[&quot;rSPDE_loglikelihood&quot;]],
+    rat_loglikelihood = likelihoods[[&quot;rat_loglikelihood&quot;]],
+    rat_minus_rSPDE = likelihoods[[&quot;rat_loglikelihood&quot;]] -
+      likelihoods[[&quot;rSPDE_loglikelihood&quot;]]
+  )
+}
+
+fitted_results &lt;- rbind(compare_fitted_likelihoods(1), compare_fitted_likelihoods(2))
+knitr::kable(fitted_results, digits = 8, row.names = FALSE,
+             caption = &quot;Log-likelihoods at the fitted rational graph parameters&quot;)</code></pre>
+<table>
+<caption>Log-likelihoods at the fitted rational graph
+parameters</caption>
+<colgroup>
+<col width="5%" />
+<col width="7%" />
+<col width="8%" />
+<col width="8%" />
+<col width="13%" />
+<col width="9%" />
+<col width="17%" />
+<col width="15%" />
+<col width="13%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="right">alpha</th>
+<th align="right">kappa</th>
+<th align="right">tau</th>
+<th align="right">sigma_e</th>
+<th align="right">beta_intercept</th>
+<th align="right">beta_x</th>
+<th align="right">rSPDE_loglikelihood</th>
+<th align="right">rat_loglikelihood</th>
+<th align="right">rat_minus_rSPDE</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="right">1</td>
+<td align="right">28.94607</td>
+<td align="right">0.1087439</td>
+<td align="right">0.6650878</td>
+<td align="right">0.8036887</td>
+<td align="right">-0.8217511</td>
+<td align="right">-112.4582</td>
+<td align="right">-112.5411</td>
+<td align="right">-0.08280787</td>
+</tr>
+<tr class="even">
+<td align="right">2</td>
+<td align="right">49.64908</td>
+<td align="right">0.0012374</td>
+<td align="right">0.7619950</td>
+<td align="right">0.8067745</td>
+<td align="right">-0.8404752</td>
+<td align="right">-112.4054</td>
+<td align="right">-112.4081</td>
+<td align="right">-0.00272572</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div id="metricgraph-reference-for-alpha-1" class="section level3">
+<h3>MetricGraph reference for alpha 1</h3>
+<p>Evaluate the WM1 endpoint likelihood separately for each replicate
+and sum the results. Each replicate keeps its own observation locations
+and missing responses. All three likelihoods use the same fitted
+parameters and fixed effects from the alpha 1 row above. The MetricGraph
+evaluation uses BC = 0.</p>
+<pre class="r"><code>alpha1_fit &lt;- fitted_results[fitted_results$alpha == 1, ]
+theta_wm1 &lt;- c(
+  log(alpha1_fit$sigma_e), log(1 / alpha1_fit$tau), log(alpha1_fit$kappa),
+  alpha1_fit$beta_intercept, alpha1_fit$beta_x
+)
+
+wm1_by_replicate &lt;- vapply(split(sim_data, sim_data$replicate), function(replicate_rows) {
+  graph &lt;- metric_graph$new(edges = edges)
+  graph$add_observations(data = replicate_rows, group = &quot;replicate&quot;, normalized = TRUE)
+  replicate_data &lt;- graph$get_data(drop_all_na = FALSE)
+  X &lt;- model.matrix(~ x, data = replicate_data)
+
+  precomputed &lt;- MetricGraph:::precompute_alpha1(
+    graph = graph, manual_y = replicate_data$y, X_cov = X, repl = unique(replicate_data$.group)
+  )
+  MetricGraph:::likelihood_alpha1_precompute(
+    theta = theta_wm1, graph = graph, precomputeddata = precomputed,
+    manual_y = replicate_data$y, X_cov = X, repl = unique(replicate_data$.group),
+    BC = 0, parameterization = &quot;spde&quot;
+  )
+}, numeric(1))
+
+metricgraph_alpha1 &lt;- data.frame(
+  alpha = 1,
+  MetricGraph_WM1 = sum(wm1_by_replicate),
+  rat_loglikelihood = alpha1_fit$rat_loglikelihood,
+  rSPDE_loglikelihood = alpha1_fit$rSPDE_loglikelihood
+)
+metricgraph_alpha1$rat_minus_WM1 &lt;- with(metricgraph_alpha1, rat_loglikelihood - MetricGraph_WM1)
+stopifnot(abs(metricgraph_alpha1$rat_minus_WM1) &lt; 1e-8)
+knitr::kable(metricgraph_alpha1, digits = 10, row.names = FALSE,
+             caption = &quot;Alpha 1 log-likelihoods at the shared fitted parameters&quot;)</code></pre>
+<table>
+<caption>Alpha 1 log-likelihoods at the shared fitted
+parameters</caption>
+<colgroup>
+<col width="8%" />
+<col width="21%" />
+<col width="24%" />
+<col width="27%" />
+<col width="18%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="right">alpha</th>
+<th align="right">MetricGraph_WM1</th>
+<th align="right">rat_loglikelihood</th>
+<th align="right">rSPDE_loglikelihood</th>
+<th align="right">rat_minus_WM1</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="right">1</td>
+<td align="right">-112.5411</td>
+<td align="right">-112.5411</td>
+<td align="right">-112.4582</td>
+<td align="right">0</td>
+</tr>
+</tbody>
+</table>
+</div>
 </div>
 <div id="check-the-observation-matrices-at-fixed-parameters" class="section level2">
 <h2>Check the observation matrices at fixed parameters</h2>
@@ -1850,7 +2007,7 @@ only observed rows. The custom test scales the observation matrix for
 replicate B by 1.2 in both functions and checks that this changes the
 likelihood.</p>
 <pre class="r"><code>check_observation_matrices &lt;- function(alpha) {
-  matrices &lt;- rat_covariance_unified(
+  matrices &lt;- fractional_precision_and_observation_matrices(
     graph = graph_rat, kappa = kappa_ref, tau = tau_ref, alpha = alpha,
     m = m, type_rational_approx = type_rational_approx, type_interp = type_interp,
     build_cov = FALSE

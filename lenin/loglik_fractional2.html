@@ -353,9 +353,9 @@ display: none;
 </div>
 
 
-<p>Both likelihoods use the same simulated observations at each
-parameter set. rSPDE uses a finite element mesh, and the rational
-approximation works directly on the metric graph.</p>
+<p>All likelihoods use the same simulated observations. The reference is
+rSPDE with a finite element mesh for fractional alpha and MetricGraph
+<code>graph_lme()</code> for alpha = 1 and alpha = 2.</p>
 <p><code>rat_loglikelihood</code> is loaded from
 <code>all_functions.Rmd</code>. Its fractional precision calculation
 requires a MetricGraph build whose <code>spde_precision()</code> accepts
@@ -412,14 +412,12 @@ graph_rat$add_observations(
 <h2>Evaluate the parameter grid</h2>
 <p>The grid varies alpha, kappa, tau, and the measurement-error standard
 deviation sigma_e while holding the approximation order and FEM mesh
-fixed. Both approximations use the method selected in
-<code>type_rational_approx</code> for fractional alpha.
+fixed. For fractional alpha, both likelihoods use the approximation
+method selected in <code>type_rational_approx</code>, and
 <code>type_interp</code> controls interpolation for the rational
-likelihood. The likelihoods use no fixed effects.</p>
-<p>In the original graph_lme comparison, alpha = 1 and alpha = 2 use WM1
-and WM2 on graph_rat, respectively. Here, rat_loglikelihood evaluates
-those integer cases on graph_rat. The rSPDE likelihood uses graph_fem
-with a single observation-matrix block at integer alpha.</p>
+likelihood. At alpha = 1 and alpha = 2, the reference is
+<code>graph_lme()$loglik</code> with kappa, tau, and sigma_e fixed to
+the grid values. All comparisons use a zero-mean model.</p>
 <pre class="r"><code>parameter_grid &lt;- expand.grid(
   alpha = c(0.9, 1, alpha_ref, 2, 2.3),
   kappa = kappa_ref * c(0.8, 1, 1.2),
@@ -430,50 +428,63 @@ with a single observation-matrix block at integer alpha.</p>
 
 A_fractional &lt;- do.call(cbind, rep(list(A), m + 1L))
 
+rat_at &lt;- function(alpha, kappa, tau, sigma_e) {
+  as.numeric(rat_loglikelihood(
+    graph = graph_rat$clone(deep = TRUE),
+    theta = log(c(sigma_e, 1 / tau, kappa)),
+    alpha = alpha, m = m, type_rational_approx = type_rational_approx,
+    type_interp = type_interp, BC = BC
+  ))
+}
+
+fit_integer_model &lt;- function(alpha, model_options = list()) {
+  MetricGraph::graph_lme(
+    y ~ -1,
+    graph = graph_rat$clone(deep = TRUE),
+    BC = BC,
+    model = list(type = &quot;WhittleMatern&quot;, alpha = alpha,
+                 version = if (alpha == 1) 2 else 1),
+    model_options = model_options
+  )
+}
+
 compare_likelihoods &lt;- function(alpha, kappa, tau, sigma_e) {
+  loglik_rat &lt;- rat_at(alpha, kappa, tau, sigma_e)
+
+  if (alpha %in% c(1, 2)) {
+    fit &lt;- fit_integer_model(alpha, model_options = list(
+      fix_kappa = kappa, fix_tau = tau, fix_sigma_e = sigma_e
+    ))
+    return(c(graph_lme_loglikelihood = fit$loglik, rat_loglikelihood = loglik_rat))
+  }
+
   operators &lt;- rSPDE::matern.operators(
     alpha = alpha, kappa = kappa, tau = tau,
     graph = graph_fem, m = m, parameterization = &quot;spde&quot;,
     type = &quot;covariance&quot;, type_rational_approximation = type_rational_approx
   )
   loglik_rspde &lt;- rSPDE:::aux2_lme_CBrSPDE.matern.loglike(
-    object = operators,
-    y = y,
-    X_cov = matrix(0, nrow = length(y), ncol = 0),
-    repl = rep(1L, length(y)),
-    A_list = list(&quot;1&quot; = if (alpha %% 1 == 0) A else A_fractional),
-    sigma_e = sigma_e,
-    beta_cov = numeric(0)
+    object = operators, y = y, X_cov = matrix(0, nrow = length(y), ncol = 0),
+    repl = rep(1L, length(y)), A_list = list(&quot;1&quot; = A_fractional),
+    sigma_e = sigma_e, beta_cov = numeric(0)
   )
-  # rat_loglikelihood maps observations to vertices and modifies its graph.
-  loglik_rat &lt;- as.numeric(rat_loglikelihood(
-    graph = graph_rat$clone(deep = TRUE),
-    theta = log(c(sigma_e, 1 / tau, kappa)),
-    alpha = alpha,
-    m = m,
-    type_rational_approx = type_rational_approx,
-    type_interp = type_interp,
-    BC = BC
-  ))
-
-  c(
-    rSPDE_loglikelihood = loglik_rspde,
-    rat_loglikelihood = loglik_rat
-  )
+  c(rSPDE_loglikelihood = loglik_rspde, rat_loglikelihood = loglik_rat)
 }
 
-likelihoods &lt;- t(mapply(
-  compare_likelihoods,
-  parameter_grid$alpha, parameter_grid$kappa,
-  parameter_grid$tau, parameter_grid$sigma_e
-))
-results &lt;- cbind(parameter_grid, as.data.frame(likelihoods))
-results$rat_minus_rSPDE &lt;- results$rat_loglikelihood - results$rSPDE_loglikelihood</code></pre>
+evaluate_grid &lt;- function(grid) {
+  likelihoods &lt;- t(mapply(
+    compare_likelihoods, grid$alpha, grid$kappa, grid$tau, grid$sigma_e
+  ))
+  cbind(grid, as.data.frame(likelihoods))
+}</code></pre>
 </div>
 <div id="fractional-alpha-results" class="section level2">
 <h2>Fractional alpha results</h2>
-<pre class="r"><code>integer_alpha &lt;- results$alpha %in% c(1, 2)
-fractional_results &lt;- results[!integer_alpha, ]
+<pre class="r"><code>integer_alpha &lt;- parameter_grid$alpha %in% c(1, 2)
+fractional_results &lt;- evaluate_grid(parameter_grid[!integer_alpha, ])
+fractional_results$rat_minus_rSPDE &lt;- with(
+  fractional_results, rat_loglikelihood - rSPDE_loglikelihood
+)
 max_difference &lt;- aggregate(
   abs(fractional_results[&quot;rat_minus_rSPDE&quot;]),
   by = list(alpha = fractional_results$alpha),
@@ -1344,7 +1355,10 @@ knitr::kable(max_difference, caption = &quot;Maximum absolute differences by fra
 </div>
 <div id="alpha-1-and-2-results" class="section level2">
 <h2>Alpha 1 and 2 results</h2>
-<pre class="r"><code>integer_results &lt;- results[integer_alpha, ]
+<pre class="r"><code>integer_results &lt;- evaluate_grid(parameter_grid[integer_alpha, ])
+integer_results$rat_minus_graph_lme &lt;- with(
+  integer_results, rat_loglikelihood - graph_lme_loglikelihood
+)
 knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the integer parameter grid&quot;)</code></pre>
 <table>
 <caption>Log-likelihoods on the integer parameter grid</caption>
@@ -1354,9 +1368,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <col width="9%" />
 <col width="11%" />
 <col width="8%" />
-<col width="21%" />
-<col width="19%" />
-<col width="17%" />
+<col width="24%" />
+<col width="18%" />
+<col width="20%" />
 </colgroup>
 <thead>
 <tr class="header">
@@ -1365,9 +1379,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <th align="right">kappa</th>
 <th align="right">tau</th>
 <th align="right">sigma_e</th>
-<th align="right">rSPDE_loglikelihood</th>
+<th align="right">graph_lme_loglikelihood</th>
 <th align="right">rat_loglikelihood</th>
-<th align="right">rat_minus_rSPDE</th>
+<th align="right">rat_minus_graph_lme</th>
 </tr>
 </thead>
 <tbody>
@@ -1377,9 +1391,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">24.78709</td>
 <td align="right">0.00533638</td>
 <td align="right">0.4</td>
-<td align="right">-317.5127</td>
 <td align="right">-318.5621</td>
-<td align="right">-1.04941847</td>
+<td align="right">-318.5621</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">4</td>
@@ -1387,9 +1401,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">24.78709</td>
 <td align="right">0.00533638</td>
 <td align="right">0.4</td>
-<td align="right">-148.4170</td>
+<td align="right">-148.4550</td>
 <td align="right">-148.4145</td>
-<td align="right">0.00249753</td>
+<td align="right">0.04048698</td>
 </tr>
 <tr class="odd">
 <td align="left">7</td>
@@ -1397,9 +1411,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">30.98387</td>
 <td align="right">0.00533638</td>
 <td align="right">0.4</td>
-<td align="right">-311.8367</td>
 <td align="right">-312.9380</td>
-<td align="right">-1.10130893</td>
+<td align="right">-312.9380</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">9</td>
@@ -1407,9 +1421,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">30.98387</td>
 <td align="right">0.00533638</td>
 <td align="right">0.4</td>
-<td align="right">-177.0802</td>
+<td align="right">-177.0861</td>
 <td align="right">-177.0759</td>
-<td align="right">0.00429702</td>
+<td align="right">0.01021221</td>
 </tr>
 <tr class="odd">
 <td align="left">12</td>
@@ -1417,9 +1431,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">37.18064</td>
 <td align="right">0.00533638</td>
 <td align="right">0.4</td>
-<td align="right">-306.8468</td>
 <td align="right">-308.0043</td>
-<td align="right">-1.15752876</td>
+<td align="right">-308.0043</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">14</td>
@@ -1427,9 +1441,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">37.18064</td>
 <td align="right">0.00533638</td>
 <td align="right">0.4</td>
-<td align="right">-217.2416</td>
+<td align="right">-217.2177</td>
 <td align="right">-217.2351</td>
-<td align="right">0.00652295</td>
+<td align="right">-0.01742456</td>
 </tr>
 <tr class="odd">
 <td align="left">17</td>
@@ -1437,9 +1451,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">24.78709</td>
 <td align="right">0.00667048</td>
 <td align="right">0.4</td>
-<td align="right">-299.7328</td>
 <td align="right">-300.7795</td>
-<td align="right">-1.04666080</td>
+<td align="right">-300.7795</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">19</td>
@@ -1447,9 +1461,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">24.78709</td>
 <td align="right">0.00667048</td>
 <td align="right">0.4</td>
-<td align="right">-169.1275</td>
+<td align="right">-169.1474</td>
 <td align="right">-169.1247</td>
-<td align="right">0.00278848</td>
+<td align="right">0.02264805</td>
 </tr>
 <tr class="odd">
 <td align="left">22</td>
@@ -1457,9 +1471,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">30.98387</td>
 <td align="right">0.00667048</td>
 <td align="right">0.4</td>
-<td align="right">-294.0686</td>
 <td align="right">-295.1669</td>
-<td align="right">-1.09834540</td>
+<td align="right">-295.1669</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">24</td>
@@ -1467,9 +1481,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">30.98387</td>
 <td align="right">0.00667048</td>
 <td align="right">0.4</td>
-<td align="right">-209.5120</td>
+<td align="right">-209.4955</td>
 <td align="right">-209.5074</td>
-<td align="right">0.00458144</td>
+<td align="right">-0.01188940</td>
 </tr>
 <tr class="odd">
 <td align="left">27</td>
@@ -1477,9 +1491,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">37.18064</td>
 <td align="right">0.00667048</td>
 <td align="right">0.4</td>
-<td align="right">-289.0915</td>
 <td align="right">-290.2458</td>
-<td align="right">-1.15429620</td>
+<td align="right">-290.2458</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">29</td>
@@ -1487,9 +1501,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">37.18064</td>
 <td align="right">0.00667048</td>
 <td align="right">0.4</td>
-<td align="right">-259.3626</td>
+<td align="right">-259.3225</td>
 <td align="right">-259.3561</td>
-<td align="right">0.00653105</td>
+<td align="right">-0.03355929</td>
 </tr>
 <tr class="odd">
 <td align="left">32</td>
@@ -1497,9 +1511,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">24.78709</td>
 <td align="right">0.00800458</td>
 <td align="right">0.4</td>
-<td align="right">-285.2345</td>
 <td align="right">-286.2778</td>
-<td align="right">-1.04331305</td>
+<td align="right">-286.2778</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">34</td>
@@ -1507,9 +1521,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">24.78709</td>
 <td align="right">0.00800458</td>
 <td align="right">0.4</td>
-<td align="right">-191.0589</td>
+<td align="right">-191.0601</td>
 <td align="right">-191.0560</td>
-<td align="right">0.00292793</td>
+<td align="right">0.00410509</td>
 </tr>
 <tr class="odd">
 <td align="left">37</td>
@@ -1517,9 +1531,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">30.98387</td>
 <td align="right">0.00800458</td>
 <td align="right">0.4</td>
-<td align="right">-279.5846</td>
 <td align="right">-280.6794</td>
-<td align="right">-1.09474646</td>
+<td align="right">-280.6794</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">39</td>
@@ -1527,9 +1541,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">30.98387</td>
 <td align="right">0.00800458</td>
 <td align="right">0.4</td>
-<td align="right">-241.1036</td>
+<td align="right">-241.0700</td>
 <td align="right">-241.0990</td>
-<td align="right">0.00461326</td>
+<td align="right">-0.02901466</td>
 </tr>
 <tr class="odd">
 <td align="left">42</td>
@@ -1537,9 +1551,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">37.18064</td>
 <td align="right">0.00800458</td>
 <td align="right">0.4</td>
-<td align="right">-274.6233</td>
 <td align="right">-275.7737</td>
-<td align="right">-1.15036906</td>
+<td align="right">-275.7737</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">44</td>
@@ -1547,9 +1561,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">37.18064</td>
 <td align="right">0.00800458</td>
 <td align="right">0.4</td>
-<td align="right">-296.8284</td>
+<td align="right">-296.7806</td>
 <td align="right">-296.8222</td>
-<td align="right">0.00620726</td>
+<td align="right">-0.04152359</td>
 </tr>
 <tr class="odd">
 <td align="left">47</td>
@@ -1557,9 +1571,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">24.78709</td>
 <td align="right">0.00533638</td>
 <td align="right">0.5</td>
-<td align="right">-317.5295</td>
 <td align="right">-318.5772</td>
-<td align="right">-1.04769549</td>
+<td align="right">-318.5772</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">49</td>
@@ -1567,9 +1581,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">24.78709</td>
 <td align="right">0.00533638</td>
 <td align="right">0.5</td>
-<td align="right">-138.2185</td>
+<td align="right">-138.2540</td>
 <td align="right">-138.2170</td>
-<td align="right">0.00147954</td>
+<td align="right">0.03693537</td>
 </tr>
 <tr class="odd">
 <td align="left">52</td>
@@ -1577,9 +1591,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">30.98387</td>
 <td align="right">0.00533638</td>
 <td align="right">0.5</td>
-<td align="right">-311.8543</td>
 <td align="right">-312.9538</td>
-<td align="right">-1.09955671</td>
+<td align="right">-312.9538</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">54</td>
@@ -1587,9 +1601,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">30.98387</td>
 <td align="right">0.00533638</td>
 <td align="right">0.5</td>
-<td align="right">-160.7050</td>
+<td align="right">-160.7152</td>
 <td align="right">-160.7024</td>
-<td align="right">0.00258172</td>
+<td align="right">0.01275472</td>
 </tr>
 <tr class="odd">
 <td align="left">57</td>
@@ -1597,9 +1611,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">37.18064</td>
 <td align="right">0.00533638</td>
 <td align="right">0.5</td>
-<td align="right">-306.8651</td>
 <td align="right">-308.0209</td>
-<td align="right">-1.15574144</td>
+<td align="right">-308.0209</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">59</td>
@@ -1607,9 +1621,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">37.18064</td>
 <td align="right">0.00533638</td>
 <td align="right">0.5</td>
-<td align="right">-190.1845</td>
+<td align="right">-190.1756</td>
 <td align="right">-190.1807</td>
-<td align="right">0.00380554</td>
+<td align="right">-0.00504536</td>
 </tr>
 <tr class="odd">
 <td align="left">62</td>
@@ -1617,9 +1631,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">24.78709</td>
 <td align="right">0.00667048</td>
 <td align="right">0.5</td>
-<td align="right">-299.7590</td>
 <td align="right">-300.8030</td>
-<td align="right">-1.04399630</td>
+<td align="right">-300.8030</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">64</td>
@@ -1627,9 +1641,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">24.78709</td>
 <td align="right">0.00667048</td>
 <td align="right">0.5</td>
-<td align="right">-153.1782</td>
+<td align="right">-153.1966</td>
 <td align="right">-153.1766</td>
-<td align="right">0.00163683</td>
+<td align="right">0.02001695</td>
 </tr>
 <tr class="odd">
 <td align="left">67</td>
@@ -1637,9 +1651,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">30.98387</td>
 <td align="right">0.00667048</td>
 <td align="right">0.5</td>
-<td align="right">-294.0959</td>
 <td align="right">-295.1916</td>
-<td align="right">-1.09563559</td>
+<td align="right">-295.1916</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">69</td>
@@ -1647,9 +1661,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">30.98387</td>
 <td align="right">0.00667048</td>
 <td align="right">0.5</td>
-<td align="right">-183.6086</td>
+<td align="right">-183.6023</td>
 <td align="right">-183.6060</td>
-<td align="right">0.00266737</td>
+<td align="right">-0.00368254</td>
 </tr>
 <tr class="odd">
 <td align="left">72</td>
@@ -1657,9 +1671,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">37.18064</td>
 <td align="right">0.00667048</td>
 <td align="right">0.5</td>
-<td align="right">-289.1201</td>
 <td align="right">-290.2717</td>
-<td align="right">-1.15153205</td>
+<td align="right">-290.2717</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">74</td>
@@ -1667,9 +1681,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">37.18064</td>
 <td align="right">0.00667048</td>
 <td align="right">0.5</td>
-<td align="right">-217.8879</td>
+<td align="right">-217.8699</td>
 <td align="right">-217.8843</td>
-<td align="right">0.00362274</td>
+<td align="right">-0.01438549</td>
 </tr>
 <tr class="odd">
 <td align="left">77</td>
@@ -1677,9 +1691,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">24.78709</td>
 <td align="right">0.00800458</td>
 <td align="right">0.5</td>
-<td align="right">-285.2720</td>
 <td align="right">-286.3116</td>
-<td align="right">-1.03952386</td>
+<td align="right">-286.3116</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">79</td>
@@ -1687,9 +1701,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">24.78709</td>
 <td align="right">0.00800458</td>
 <td align="right">0.5</td>
-<td align="right">-168.8644</td>
+<td align="right">-168.8668</td>
 <td align="right">-168.8627</td>
-<td align="right">0.00170316</td>
+<td align="right">0.00414388</td>
 </tr>
 <tr class="odd">
 <td align="left">82</td>
@@ -1697,9 +1711,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">30.98387</td>
 <td align="right">0.00800458</td>
 <td align="right">0.5</td>
-<td align="right">-279.6238</td>
 <td align="right">-280.7147</td>
-<td align="right">-1.09089271</td>
+<td align="right">-280.7147</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">84</td>
@@ -1707,9 +1721,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">30.98387</td>
 <td align="right">0.00800458</td>
 <td align="right">0.5</td>
-<td align="right">-204.9410</td>
+<td align="right">-204.9238</td>
 <td align="right">-204.9384</td>
-<td align="right">0.00260552</td>
+<td align="right">-0.01460839</td>
 </tr>
 <tr class="odd">
 <td align="left">87</td>
@@ -1717,9 +1731,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">37.18064</td>
 <td align="right">0.00800458</td>
 <td align="right">0.5</td>
-<td align="right">-274.6644</td>
 <td align="right">-275.8108</td>
-<td align="right">-1.14643790</td>
+<td align="right">-275.8108</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">89</td>
@@ -1727,9 +1741,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">37.18064</td>
 <td align="right">0.00800458</td>
 <td align="right">0.5</td>
-<td align="right">-241.0103</td>
+<td align="right">-240.9890</td>
 <td align="right">-241.0070</td>
-<td align="right">0.00329525</td>
+<td align="right">-0.01804660</td>
 </tr>
 <tr class="odd">
 <td align="left">92</td>
@@ -1737,9 +1751,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">24.78709</td>
 <td align="right">0.00533638</td>
 <td align="right">0.6</td>
-<td align="right">-317.5500</td>
 <td align="right">-318.5956</td>
-<td align="right">-1.04560589</td>
+<td align="right">-318.5956</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">94</td>
@@ -1747,9 +1761,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">24.78709</td>
 <td align="right">0.00533638</td>
 <td align="right">0.6</td>
-<td align="right">-132.7177</td>
+<td align="right">-132.7507</td>
 <td align="right">-132.7168</td>
-<td align="right">0.00090079</td>
+<td align="right">0.03383148</td>
 </tr>
 <tr class="odd">
 <td align="left">97</td>
@@ -1757,9 +1771,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">30.98387</td>
 <td align="right">0.00533638</td>
 <td align="right">0.6</td>
-<td align="right">-311.8757</td>
 <td align="right">-312.9731</td>
-<td align="right">-1.09743152</td>
+<td align="right">-312.9731</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">99</td>
@@ -1767,9 +1781,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">30.98387</td>
 <td align="right">0.00533638</td>
 <td align="right">0.6</td>
-<td align="right">-150.3274</td>
+<td align="right">-150.3402</td>
 <td align="right">-150.3258</td>
-<td align="right">0.00160698</td>
+<td align="right">0.01444383</td>
 </tr>
 <tr class="odd">
 <td align="left">102</td>
@@ -1777,9 +1791,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">37.18064</td>
 <td align="right">0.00533638</td>
 <td align="right">0.6</td>
-<td align="right">-306.8876</td>
 <td align="right">-308.0411</td>
-<td align="right">-1.15357353</td>
+<td align="right">-308.0411</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">104</td>
@@ -1787,9 +1801,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">37.18064</td>
 <td align="right">0.00533638</td>
 <td align="right">0.6</td>
-<td align="right">-171.8990</td>
+<td align="right">-171.8991</td>
 <td align="right">-171.8967</td>
-<td align="right">0.00230117</td>
+<td align="right">0.00237528</td>
 </tr>
 <tr class="odd">
 <td align="left">107</td>
@@ -1797,9 +1811,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">24.78709</td>
 <td align="right">0.00667048</td>
 <td align="right">0.6</td>
-<td align="right">-299.7909</td>
 <td align="right">-300.8317</td>
-<td align="right">-1.04077849</td>
+<td align="right">-300.8317</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">109</td>
@@ -1807,9 +1821,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">24.78709</td>
 <td align="right">0.00667048</td>
 <td align="right">0.6</td>
-<td align="right">-143.8069</td>
+<td align="right">-143.8243</td>
 <td align="right">-143.8059</td>
-<td align="right">0.00100748</td>
+<td align="right">0.01834362</td>
 </tr>
 <tr class="odd">
 <td align="left">112</td>
@@ -1817,9 +1831,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">30.98387</td>
 <td align="right">0.00667048</td>
 <td align="right">0.6</td>
-<td align="right">-294.1292</td>
 <td align="right">-295.2216</td>
-<td align="right">-1.09236275</td>
+<td align="right">-295.2216</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">114</td>
@@ -1827,9 +1841,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">30.98387</td>
 <td align="right">0.00667048</td>
 <td align="right">0.6</td>
-<td align="right">-166.7064</td>
+<td align="right">-166.7068</td>
 <td align="right">-166.7048</td>
-<td align="right">0.00162427</td>
+<td align="right">0.00199610</td>
 </tr>
 <tr class="odd">
 <td align="left">117</td>
@@ -1837,9 +1851,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">37.18064</td>
 <td align="right">0.00667048</td>
 <td align="right">0.6</td>
-<td align="right">-289.1550</td>
 <td align="right">-290.3032</td>
-<td align="right">-1.14819320</td>
+<td align="right">-290.3032</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">119</td>
@@ -1847,9 +1861,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">37.18064</td>
 <td align="right">0.00667048</td>
 <td align="right">0.6</td>
-<td align="right">-190.3574</td>
+<td align="right">-190.3513</td>
 <td align="right">-190.3552</td>
-<td align="right">0.00210502</td>
+<td align="right">-0.00390769</td>
 </tr>
 <tr class="odd">
 <td align="left">122</td>
@@ -1857,9 +1871,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">24.78709</td>
 <td align="right">0.00800458</td>
 <td align="right">0.6</td>
-<td align="right">-285.3177</td>
 <td align="right">-286.3527</td>
-<td align="right">-1.03497086</td>
+<td align="right">-286.3527</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">124</td>
@@ -1867,9 +1881,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">24.78709</td>
 <td align="right">0.00800458</td>
 <td align="right">0.6</td>
-<td align="right">-155.2776</td>
+<td align="right">-155.2817</td>
 <td align="right">-155.2765</td>
-<td align="right">0.00104765</td>
+<td align="right">0.00520476</td>
 </tr>
 <tr class="odd">
 <td align="left">127</td>
@@ -1877,9 +1891,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">30.98387</td>
 <td align="right">0.00800458</td>
 <td align="right">0.6</td>
-<td align="right">-279.6716</td>
 <td align="right">-280.7578</td>
-<td align="right">-1.08626148</td>
+<td align="right">-280.7578</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">129</td>
@@ -1887,9 +1901,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">30.98387</td>
 <td align="right">0.00800458</td>
 <td align="right">0.6</td>
-<td align="right">-181.3154</td>
+<td align="right">-181.3085</td>
 <td align="right">-181.3139</td>
-<td align="right">0.00154771</td>
+<td align="right">-0.00536472</td>
 </tr>
 <tr class="odd">
 <td align="left">132</td>
@@ -1897,9 +1911,9 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">37.18064</td>
 <td align="right">0.00800458</td>
 <td align="right">0.6</td>
-<td align="right">-274.7143</td>
 <td align="right">-275.8560</td>
-<td align="right">-1.14171290</td>
+<td align="right">-275.8560</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="left">134</td>
@@ -1907,43 +1921,34 @@ knitr::kable(integer_results, digits = 8, caption = &quot;Log-likelihoods on the
 <td align="right">37.18064</td>
 <td align="right">0.00800458</td>
 <td align="right">0.6</td>
-<td align="right">-204.9457</td>
+<td align="right">-204.9376</td>
 <td align="right">-204.9439</td>
-<td align="right">0.00184961</td>
+<td align="right">-0.00629857</td>
 </tr>
 </tbody>
 </table>
 <div id="comparison-at-the-fitted-parameters" class="section level3">
 <h3>Comparison at the fitted parameters</h3>
-<p>For each integer alpha, <code>graph_lme</code> estimates kappa, tau,
-and sigma_e from the same observations. The table evaluates the rSPDE
-and rational likelihoods at those fitted parameters. For alpha = 1,
-<code>version = 2</code> inserts observation locations as vertices
-before evaluating the likelihood.</p>
-<pre class="r"><code>compare_fitted_likelihoods &lt;- function(alpha, version = 1) {
-  fit &lt;- MetricGraph::graph_lme(
-    y ~ -1,
-    graph = graph_rat$clone(deep = TRUE),
-    BC = BC,
-    model = list(type = &quot;WhittleMatern&quot;, alpha = alpha, version = version)
-  )
+<p>For each integer alpha, <code>graph_lme()</code> estimates kappa,
+tau, and sigma_e. The rational likelihood is evaluated at those same
+estimates. For alpha = 1, <code>version = 2</code> inserts observation
+locations as vertices. For alpha = 2, <code>graph_lme()</code> uses its
+default endpoint-value-and-derivative likelihood.</p>
+<pre class="r"><code>compare_fitted_likelihoods &lt;- function(alpha) {
+  fit &lt;- fit_integer_model(alpha)
   kappa &lt;- fit$coeff$random_effects[[&quot;kappa&quot;]]
   tau &lt;- fit$coeff$random_effects[[&quot;tau&quot;]]
   sigma_e &lt;- fit$coeff$measurement_error[[1]]
-  likelihoods &lt;- compare_likelihoods(alpha, kappa, tau, sigma_e)
+  loglik_rat &lt;- rat_at(alpha, kappa, tau, sigma_e)
 
   data.frame(
     alpha = alpha, kappa = kappa, tau = tau, sigma_e = sigma_e,
-    graph_lme_loglikelihood = fit$loglik,
-    rSPDE_loglikelihood = likelihoods[[&quot;rSPDE_loglikelihood&quot;]],
-    rat_loglikelihood = likelihoods[[&quot;rat_loglikelihood&quot;]]
+    graph_lme_loglikelihood = fit$loglik, rat_loglikelihood = loglik_rat,
+    rat_minus_graph_lme = loglik_rat - fit$loglik
   )
 }
 
-fitted_results &lt;- rbind(
-  compare_fitted_likelihoods(1, version = 2),
-  compare_fitted_likelihoods(2)
-)
+fitted_results &lt;- rbind(compare_fitted_likelihoods(1), compare_fitted_likelihoods(2))
 knitr::kable(fitted_results, digits = 8, caption = &quot;Log-likelihoods at the graph_lme estimates&quot;)</code></pre>
 <table>
 <caption>Log-likelihoods at the graph_lme estimates</caption>
@@ -1953,8 +1958,8 @@ knitr::kable(fitted_results, digits = 8, caption = &quot;Log-likelihoods at the 
 <col width="11%" />
 <col width="11%" />
 <col width="24%" />
-<col width="20%" />
 <col width="18%" />
+<col width="20%" />
 </colgroup>
 <thead>
 <tr class="header">
@@ -1963,8 +1968,8 @@ knitr::kable(fitted_results, digits = 8, caption = &quot;Log-likelihoods at the 
 <th align="right">tau</th>
 <th align="right">sigma_e</th>
 <th align="right">graph_lme_loglikelihood</th>
-<th align="right">rSPDE_loglikelihood</th>
 <th align="right">rat_loglikelihood</th>
+<th align="right">rat_minus_graph_lme</th>
 </tr>
 </thead>
 <tbody>
@@ -1974,8 +1979,8 @@ knitr::kable(fitted_results, digits = 8, caption = &quot;Log-likelihoods at the 
 <td align="right">0.12653056</td>
 <td align="right">0.00036711</td>
 <td align="right">-115.5102</td>
-<td align="right">-115.3938</td>
 <td align="right">-115.5102</td>
+<td align="right">0.00000000</td>
 </tr>
 <tr class="even">
 <td align="right">2</td>
@@ -1983,8 +1988,8 @@ knitr::kable(fitted_results, digits = 8, caption = &quot;Log-likelihoods at the 
 <td align="right">0.00111917</td>
 <td align="right">0.29647378</td>
 <td align="right">-117.0196</td>
-<td align="right">-116.9526</td>
 <td align="right">-116.9514</td>
+<td align="right">0.06817663</td>
 </tr>
 </tbody>
 </table>

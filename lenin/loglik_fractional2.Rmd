@@ -3,9 +3,9 @@ title: "Fractional log-likelihood comparison"
 output: html_document
 ---
 
-Both likelihoods use the same simulated observations at each parameter set.
-rSPDE uses a finite element mesh, and the rational approximation works directly
-on the metric graph.
+All likelihoods use the same simulated observations. The reference is rSPDE
+with a finite element mesh for fractional alpha and MetricGraph
+`graph_lme()` for alpha = 1 and alpha = 2.
 
 `rat_loglikelihood` is loaded from `all_functions.Rmd`. Its fractional
 precision calculation requires a MetricGraph build whose `spde_precision()`
@@ -77,15 +77,12 @@ graph_rat$add_observations(
 ## Evaluate the parameter grid
 
 The grid varies alpha, kappa, tau, and the measurement-error standard deviation
-sigma_e while holding the approximation order and FEM mesh fixed. Both
-approximations use the method selected in `type_rational_approx` for fractional
-alpha. `type_interp` controls interpolation for the rational likelihood. The
-likelihoods use no fixed effects.
-
-In the original graph_lme comparison, alpha = 1 and alpha = 2 use WM1 and WM2
-on graph_rat, respectively. Here, rat_loglikelihood evaluates those integer
-cases on graph_rat. The rSPDE likelihood uses graph_fem with a single
-observation-matrix block at integer alpha.
+sigma_e while holding the approximation order and FEM mesh fixed. For
+fractional alpha, both likelihoods use the approximation method selected in
+`type_rational_approx`, and `type_interp` controls interpolation for the rational
+likelihood. At alpha = 1 and alpha = 2, the reference is `graph_lme()$loglik`
+with kappa, tau, and sigma_e fixed to the grid values. All comparisons use a
+zero-mean model.
 
 ```{r compare-likelihoods}
 parameter_grid <- expand.grid(
@@ -98,52 +95,65 @@ parameter_grid <- expand.grid(
 
 A_fractional <- do.call(cbind, rep(list(A), m + 1L))
 
+rat_at <- function(alpha, kappa, tau, sigma_e) {
+  as.numeric(rat_loglikelihood(
+    graph = graph_rat$clone(deep = TRUE),
+    theta = log(c(sigma_e, 1 / tau, kappa)),
+    alpha = alpha, m = m, type_rational_approx = type_rational_approx,
+    type_interp = type_interp, BC = BC
+  ))
+}
+
+fit_integer_model <- function(alpha, model_options = list()) {
+  MetricGraph::graph_lme(
+    y ~ -1,
+    graph = graph_rat$clone(deep = TRUE),
+    BC = BC,
+    model = list(type = "WhittleMatern", alpha = alpha,
+                 version = if (alpha == 1) 2 else 1),
+    model_options = model_options
+  )
+}
+
 compare_likelihoods <- function(alpha, kappa, tau, sigma_e) {
+  loglik_rat <- rat_at(alpha, kappa, tau, sigma_e)
+
+  if (alpha %in% c(1, 2)) {
+    fit <- fit_integer_model(alpha, model_options = list(
+      fix_kappa = kappa, fix_tau = tau, fix_sigma_e = sigma_e
+    ))
+    return(c(graph_lme_loglikelihood = fit$loglik, rat_loglikelihood = loglik_rat))
+  }
+
   operators <- rSPDE::matern.operators(
     alpha = alpha, kappa = kappa, tau = tau,
     graph = graph_fem, m = m, parameterization = "spde",
     type = "covariance", type_rational_approximation = type_rational_approx
   )
   loglik_rspde <- rSPDE:::aux2_lme_CBrSPDE.matern.loglike(
-    object = operators,
-    y = y,
-    X_cov = matrix(0, nrow = length(y), ncol = 0),
-    repl = rep(1L, length(y)),
-    A_list = list("1" = if (alpha %% 1 == 0) A else A_fractional),
-    sigma_e = sigma_e,
-    beta_cov = numeric(0)
+    object = operators, y = y, X_cov = matrix(0, nrow = length(y), ncol = 0),
+    repl = rep(1L, length(y)), A_list = list("1" = A_fractional),
+    sigma_e = sigma_e, beta_cov = numeric(0)
   )
-  # rat_loglikelihood maps observations to vertices and modifies its graph.
-  loglik_rat <- as.numeric(rat_loglikelihood(
-    graph = graph_rat$clone(deep = TRUE),
-    theta = log(c(sigma_e, 1 / tau, kappa)),
-    alpha = alpha,
-    m = m,
-    type_rational_approx = type_rational_approx,
-    type_interp = type_interp,
-    BC = BC
-  ))
-
-  c(
-    rSPDE_loglikelihood = loglik_rspde,
-    rat_loglikelihood = loglik_rat
-  )
+  c(rSPDE_loglikelihood = loglik_rspde, rat_loglikelihood = loglik_rat)
 }
 
-likelihoods <- t(mapply(
-  compare_likelihoods,
-  parameter_grid$alpha, parameter_grid$kappa,
-  parameter_grid$tau, parameter_grid$sigma_e
-))
-results <- cbind(parameter_grid, as.data.frame(likelihoods))
-results$rat_minus_rSPDE <- results$rat_loglikelihood - results$rSPDE_loglikelihood
+evaluate_grid <- function(grid) {
+  likelihoods <- t(mapply(
+    compare_likelihoods, grid$alpha, grid$kappa, grid$tau, grid$sigma_e
+  ))
+  cbind(grid, as.data.frame(likelihoods))
+}
 ```
 
 ## Fractional alpha results
 
 ```{r show-fractional-results}
-integer_alpha <- results$alpha %in% c(1, 2)
-fractional_results <- results[!integer_alpha, ]
+integer_alpha <- parameter_grid$alpha %in% c(1, 2)
+fractional_results <- evaluate_grid(parameter_grid[!integer_alpha, ])
+fractional_results$rat_minus_rSPDE <- with(
+  fractional_results, rat_loglikelihood - rSPDE_loglikelihood
+)
 max_difference <- aggregate(
   abs(fractional_results["rat_minus_rSPDE"]),
   by = list(alpha = fractional_results$alpha),
@@ -156,41 +166,35 @@ knitr::kable(fractional_results, digits = 8, caption = "Log-likelihoods on the f
 ## Alpha 1 and 2 results
 
 ```{r show-integer-results}
-integer_results <- results[integer_alpha, ]
+integer_results <- evaluate_grid(parameter_grid[integer_alpha, ])
+integer_results$rat_minus_graph_lme <- with(
+  integer_results, rat_loglikelihood - graph_lme_loglikelihood
+)
 knitr::kable(integer_results, digits = 8, caption = "Log-likelihoods on the integer parameter grid")
 ```
 
 ### Comparison at the fitted parameters
 
-For each integer alpha, `graph_lme` estimates kappa, tau, and sigma_e from the
-same observations. The table evaluates the rSPDE and rational likelihoods at
-those fitted parameters. For alpha = 1, `version = 2` inserts observation
-locations as vertices before evaluating the likelihood.
+For each integer alpha, `graph_lme()` estimates kappa, tau, and sigma_e. The
+rational likelihood is evaluated at those same estimates. For alpha = 1,
+`version = 2` inserts observation locations as vertices. For alpha = 2,
+`graph_lme()` uses its default endpoint-value-and-derivative likelihood.
 
 ```{r graph-lme-comparison}
-compare_fitted_likelihoods <- function(alpha, version = 1) {
-  fit <- MetricGraph::graph_lme(
-    y ~ -1,
-    graph = graph_rat$clone(deep = TRUE),
-    BC = BC,
-    model = list(type = "WhittleMatern", alpha = alpha, version = version)
-  )
+compare_fitted_likelihoods <- function(alpha) {
+  fit <- fit_integer_model(alpha)
   kappa <- fit$coeff$random_effects[["kappa"]]
   tau <- fit$coeff$random_effects[["tau"]]
   sigma_e <- fit$coeff$measurement_error[[1]]
-  likelihoods <- compare_likelihoods(alpha, kappa, tau, sigma_e)
+  loglik_rat <- rat_at(alpha, kappa, tau, sigma_e)
 
   data.frame(
     alpha = alpha, kappa = kappa, tau = tau, sigma_e = sigma_e,
-    graph_lme_loglikelihood = fit$loglik,
-    rSPDE_loglikelihood = likelihoods[["rSPDE_loglikelihood"]],
-    rat_loglikelihood = likelihoods[["rat_loglikelihood"]]
+    graph_lme_loglikelihood = fit$loglik, rat_loglikelihood = loglik_rat,
+    rat_minus_graph_lme = loglik_rat - fit$loglik
   )
 }
 
-fitted_results <- rbind(
-  compare_fitted_likelihoods(1, version = 2),
-  compare_fitted_likelihoods(2)
-)
+fitted_results <- rbind(compare_fitted_likelihoods(1), compare_fitted_likelihoods(2))
 knitr::kable(fitted_results, digits = 8, caption = "Log-likelihoods at the graph_lme estimates")
 ```
